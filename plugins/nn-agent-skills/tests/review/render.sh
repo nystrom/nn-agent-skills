@@ -46,4 +46,18 @@ else
   _notok "the state literal terminates cleanly" "literal was truncated by reviewed content"
 fi
 
+# Every changed line of the net diff must be on the page: a line in `full_diff`
+# that no change (and no routine_diff) shows raises a banner and a warning.
+gap="$(mktemp -d)"
+python3 - "$gap" <<'PY'
+import json, sys
+st = json.load(open("tests/fixtures/review.json"))
+st["full_diff"] = ("diff --git a/zz.txt b/zz.txt\n--- a/zz.txt\n+++ b/zz.txt\n"
+                   "@@ -1,1 +1,1 @@\n-old\n+new\n")
+json.dump(st, open(sys.argv[1] + "/state.json", "w"))
+PY
+warn="$(python3 "$R" "$gap/state.json" -o "$gap/page.html" 2>&1 >/dev/null)"
+contains "warns about a changed line no change shows" "$warn" "zz.txt:+1"
+contains "the page carries the uncovered banner" "$(cat "$gap/page.html")" "zz.txt:+1"
+
 summary

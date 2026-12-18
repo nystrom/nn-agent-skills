@@ -4,13 +4,12 @@ The page is the whole review, read in any order the reader likes. Nothing is
 posted, nothing is edited, and there is no turn-taking: every word the reviewer
 will read has to be on the page.
 
-Two content jobs: the **Overview tab**, and one **change section** per queue item
-on the **Changes tab**.
+Two content jobs: the **overview**, which opens the page, and one **change
+section** per queue item below it.
 
-## The Overview tab
+## The overview
 
-The Overview tab is what the page opens on, and it carries the whole-change
-story. Fill
+The overview is the top of the page and carries the whole-change story. Fill
 all of it — `overview.what`, `overview.scope_line`, `overview.verdict`,
 `overview.cross_cutting`, and `summary.routine`.
 
@@ -22,7 +21,7 @@ really two unrelated changes wearing one PR, say that here.
 ### Scope
 One line: how many semantic changes are in the review and the one-line summary of
 what was skipped as bookkeeping. The skipped list itself goes in
-`summary.routine`, where the tab renders it folded. The review holds every
+`summary.routine`, where the overview renders it folded. The review holds every
 semantic change, so the count is the whole diff, not a shortlist of the
 problematic ones.
 
@@ -97,8 +96,7 @@ tab.
 ### The diff itself (`diff`)
 A change section shows **only the hunks that belong to that change**, so two
 changes in one file do not each show the other's work. The whole-file diff goes in
-`diff_all`, behind the **Whole file** toggle, and the whole old and new file text
-in `files`, behind the **Old file** / **New file** buttons. See
+`diff_all`, behind the **Whole file** toggle. See
 `references/web-presentation.md` for the commands.
 
 ### Context (`context`)

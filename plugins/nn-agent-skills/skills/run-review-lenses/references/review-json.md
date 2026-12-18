@@ -94,6 +94,7 @@ doesn't own.
           "title": "Unbounded retry",       // optional short heading
           "body": "Explanation. Supports `code`, **bold**, and newlines.",
           "line": 13,             // optional: new-file line no.
+          "end_line": 18,         // optional: last line of the segment the finding is about
           "symbol": "refresh_token",        // optional alt anchor
           "suggested_fix": "The smallest edit that resolves it.",
           "evidence": "Verified: base returns 1.0, head throws."  // optional
@@ -112,6 +113,13 @@ doesn't own.
   make it read in situ; use `git diff -U<n>` to widen.
 - **`line`** is the *new-file* line number as it appears in the hunk. Deleted
   lines can't be anchored by `line`; use `symbol` or reference them in the body.
+- **Anchor a finding on the line its concern is about.** A concern that spans
+  several places becomes one finding per place, or one finding anchored on the first
+  with the others named in the body. A finding anchored on a neighboring line reads
+  as a comment on the wrong code.
+- **`end_line`**, when set, makes the finding cover `line`..`end_line`. Set it
+  when the concern is a block (a function body, a loop, a repeated pattern), not
+  one line. It must stay inside the same hunk as `line`.
 - **`source`** on every finding is the lens that produced it. It is provenance,
   and it never splits the list — the findings stay merged and ranked by severity.
 - **`comments`** are ordered by severity (blocker → praise).
