@@ -20,11 +20,13 @@ import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from urllib.parse import urlsplit
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from render_app import ACCEPT_TEXT, SEVERITY_ORDER, SUGGEST_PREFIX, build_page  # noqa: E402
 
 LOCK = threading.Lock()
+MAX_BODY = 64 * 1024   # chat messages are short; a larger body is refused unread
 BUSY_SECONDS = 900   # a message taken by `wait` and unanswered this long stops counting as pending
 
 
@@ -224,20 +226,28 @@ def cmd_serve(a):
             if not self._own_origin():
                 return
             ctype = "application/json"
-            if self.path.startswith("/state"):
+            route = urlsplit(self.path).path
+            if route == "/state":
                 data = json.dumps({"version": str(_mtime(d / "thread.jsonl")),
                                    "listening": _waiter_alive(d), "busy": _busy(d)})
-            elif self.path.startswith("/threads"):
+            elif route == "/threads":
                 data = json.dumps(_threads(d))
-            else:
+            elif route in ("/", "/index.html"):
                 # a nonce lets only the page's own script run, so reviewed text that slips
                 # into the markup cannot add a handler or a script
                 nonce = secrets.token_urlsafe(16)
-                data = build_page(json.loads(state_path.read_text(encoding="utf-8"))
-                                  ).replace("<script>", f'<script nonce="{nonce}">', 1)
+                try:
+                    data = build_page(json.loads(state_path.read_text(encoding="utf-8"))
+                                      ).replace("<script>", f'<script nonce="{nonce}">', 1)
+                except (OSError, ValueError) as e:
+                    self.send_error(500, f"cannot build the page: {e}")
+                    return
                 csp = (f"default-src 'none'; script-src 'nonce-{nonce}'; style-src 'unsafe-inline'; "
                        "connect-src 'self'; img-src data:; base-uri 'none'; form-action 'none'")
                 ctype = "text/html; charset=utf-8"
+            else:
+                self.send_error(404)
+                return
             b = data.encode()
             self.send_response(200)
             if ctype.startswith("text/html"):
@@ -255,7 +265,17 @@ def cmd_serve(a):
                 self.send_error(415, "send application/json")
                 return
             try:
-                body = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))))
+                size = int(self.headers.get("Content-Length", 0))
+            except ValueError:
+                size = -1
+            if size < 0:
+                self.send_error(400)
+                return
+            if size > MAX_BODY:
+                self.send_error(413)
+                return
+            try:
+                body = json.loads(self.rfile.read(size))
             except ValueError:
                 self.send_error(400)
                 return

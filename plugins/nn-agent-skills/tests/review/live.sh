@@ -17,6 +17,11 @@ say() { curl -s -o /dev/null -w '%{http_code}' -X POST "$url/say" \
           -H 'Content-Type: application/json' -H "Origin: ${3:-${url%/}}" -d "$1"; }
 
 contains "serves the page in live mode" "$(curl -s "$url")" "const LIVE"
+expect "an unknown GET path is a 404" "$(curl -s -o /dev/null -w '%{http_code}' "${url}nope")" 404
+expect "the page is also served at /index.html" "$(curl -s -o /dev/null -w '%{http_code}' "${url}index.html")" 200
+expect "an oversized body is refused with 413" \
+  "$(head -c 70000 /dev/zero | tr '\0' a | curl -s -o /dev/null -w '%{http_code}' -X POST "$url/say" \
+     -H 'Content-Type: application/json' -H "Origin: ${url%/}" --data-binary @-)" 413
 expect "accepts a message from the page" "$(say '{"key":"c1:F0","ctx":"finding","text":"why?"}')" 204
 expect "refuses a foreign origin" "$(say '{"key":"a","text":"x"}' x http://evil.test)" 403
 expect "refuses a non-JSON body" \

@@ -935,18 +935,21 @@ function renderSidebar(){
     scrollToSection(document.getElementById("sec-"+b.dataset.id)));
 }
 /* Jump between chat boxes in page order. Boxes inside a closed card, a collapsed change,
-   or a folded run are skipped; the one in use, or else the first below the top of the
-   view, is where the jump starts. */
+   or a folded run are skipped; the focused one, if it is on screen, is where the jump starts; otherwise the
+   jump starts from the middle of the view. Past the last or first box it wraps. */
 function chatBoxes(){
   return [...document.querySelectorAll("#main input.ask")].filter(i=>i.getClientRects().length);
 }
 function jumpChat(dir){
   const boxes=chatBoxes(); if(!boxes.length) return;
-  const main=document.getElementById("main"), top=main.getBoundingClientRect().top+60;
-  let k=boxes.indexOf(document.activeElement);
-  if(k<0) k=dir>0?boxes.findIndex(b=>b.getBoundingClientRect().top>top)-1
-                  :boxes.map(b=>b.getBoundingClientRect().bottom<top).lastIndexOf(true)+1;
-  const next=boxes[Math.max(0,Math.min(boxes.length-1,k+dir))];
+  const mr=document.getElementById("main").getBoundingClientRect();
+  const cur=document.activeElement, at=boxes.indexOf(cur);
+  const onScreen=at>=0&&cur.getBoundingClientRect().bottom>mr.top&&cur.getBoundingClientRect().top<mr.bottom;
+  const mid=mr.top+mr.height/2;
+  let next;
+  if(onScreen) next=boxes[(at+dir+boxes.length)%boxes.length];
+  else if(dir>0) next=boxes.find(b=>b.getBoundingClientRect().top>mid+1)||boxes[0];
+  else next=[...boxes].reverse().find(b=>b.getBoundingClientRect().top<mid-1)||boxes[boxes.length-1];
   next.focus({preventScroll:true});
   centerInMain(next);
 }
