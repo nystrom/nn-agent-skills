@@ -226,6 +226,18 @@ To add a language, create `skills/<lang>-grounding/` with a router `SKILL.md`
 `references/<topic>.md` files, then add eval cases. The eval runner and its
 cases are in [`evals/language-grounding/`](evals/language-grounding/README.md).
 
+### bad-situation-design
+
+Design an app, feature, or UI from the problem instead of the solution. Based on
+Daniel Jackson's ["Bad Situations"](https://essenceofsoftware.com/posts/bad-situations/).
+Phase 1 interviews you, one question at a time, until the bad situation is
+precise: a real recent instance, who feels it, how bad and how often, the current
+workaround, and the root cause. It plays the situation back for you to confirm.
+Phase 2 then proposes two or three mitigations with before/after storyboards,
+derives the concepts, traces the new bad situations the design creates, sketches
+the UI one screen per moment of the scenario, and defines how to tell the bad
+situation is gone.
+
 ## Install with Claude Code
 
 Add this marketplace, then install the plugin:
@@ -260,7 +272,7 @@ Invoke the skills as `$run-review-lenses`, `$adversarial-review`,
 `$dead-code-code-review`, `$ai-slop-code-review`, `$numerical-code-review`,
 `$codex-code-review` (which skips itself inside Codex),
 `$interactive-code-review`,
-`$ui-code-review`, `$concolic-test-generation`, `$layering-rules-check`, `$useless-abstraction-scan`, `$duplicate-function-unifier`, the `$<lang>-grounding` skills,
+`$ui-code-review`, `$concolic-test-generation`, `$bad-situation-design`, `$layering-rules-check`, `$useless-abstraction-scan`, `$duplicate-function-unifier`, the `$<lang>-grounding` skills,
 or describe a matching task
 and let Codex select the skill.
 
