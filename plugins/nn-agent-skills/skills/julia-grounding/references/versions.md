@@ -1,9 +1,9 @@
-# Julia Version Differences: 1.6–1.13
+# Julia Version Differences: 1.6–1.14
 
 Julia's LTS (Long Term Support) line is **1.10** (released December 2023) and
-remains the LTS through this range (1.10.13 is current). The latest stable
-series is **1.13** (1.13.0 on 2026-09-10; 1.13.4 on 2026-11-13). **1.14** is in
-beta (1.14.0-beta1, 2026-11-13).
+remains the LTS through this range (1.10.14 is current). The series before 1.14 is
+**1.13** (1.13.0 on 2026-09-10; 1.13.5 on 2026-12-10).
+**1.14** is the newest series.
 New packages should target `julia = "1.10"` for LTS support, or `"1.9"`+ for good
 package-extension support; targeting `"1.6"` sacrifices access to many improvements.
 
@@ -325,28 +325,140 @@ now counts all cores, which changes the `--threads=auto` default.
 
 **Unicode 17** support, plus a new arrow-precedence operator (U+1F8B2).
 
+**REPL:** syntax highlighting while typing, automatic closing of brackets and
+quotes, and a new fuzzy history search. Bracketed paste works on Windows.
+
+**Introspection:** `@code_typed`, `@which`, `@edit` and the other macros accept
+`::Type` in place of a value, as in `@which f(1, ::Float64)`. They also handle
+broadcast expressions such as `x .+= f(y)`.
+
+**Test:** `JULIA_TEST_VERBOSE=true` prints test set entry and exit with timing.
+`@test` failures show the evaluated arguments of every call. The test set stack
+uses `ScopedValue`.
+
+**Smaller changes:** `AbstractSpinLock` with `SpinLock` and the new
+`PaddedSpinLock`; `mod(x, -Inf)` returns `x` for finite `x`; `fieldoffset`
+accepts a field name; `JULIA_CPU_TARGET` accepts a `sysimage` keyword.
+
+---
+
+## Julia 1.14
+
+Target these features only when the deployment is known to run 1.14 or later,
+and check `VERSION` first.
+
+### Language
+
+**Editions:** `compat.julia` or `julia.edition` in `Project.toml` selects the
+syntax version that parses the package. Pkg records the edition in the manifest.
+
+**`@label` blocks:** `@label name expr` makes a block that `break name [value]`
+exits. `continue name` continues a labeled loop. A plain `break` exits the
+innermost loop or `@label` block.
+
+```julia
+r = @label found begin
+    for x in xs
+        pred(x) && break found x
+    end
+    nothing
+end
+```
+
+**`typegroup`:** defines mutually recursive structs. The block resolves all of
+its types together at the end.
+
+**Wrapping operators:** `+%`, `-%`, `*%` mark arithmetic that is meant to wrap.
+They behave like `+`, `-`, `*` today.
+
+**Smaller syntax changes:** a macro call inside parentheses can continue on the
+next lines. Primitive types can have a width that is not a multiple of 8 bits;
+`sizeof` of a primitive type now rounds up to its alignment (`primitive type Int24 24 end`
+has size 4). `bitsizeof(x)` gives the declared width in bits.
+
+### Behavior changes that break code
+
+- `A[I...] = X` throws `DimensionMismatch` for shapes that the old code accepted.
+  It also accepts right-hand sides with non-1-based axes.
+- `Type{T} <: S` holds only when every type `==` to `T` is an instance of `S`.
+  `Type{Int} <: DataType` is `false`. Use `Type{Int} <: Union{DataType,UnionAll}`.
+  Dispatch on `Type{Int}` stays more specific than on `DataType`.
+- `t.result = v` on a `Task` throws. Use `schedule(t, v)` or `yieldto(t, v)`.
+  `fetch(::Task)` now infers a precise type.
+- Redefining a constant, a type, or a method during incremental precompilation is
+  an error, and the package does not precompile. The usual cause is `include`
+  of one file twice.
+- `isspace` is `true` for U+2028 and U+2029, so `split`, `strip` and `parse` treat them as space.
+- `parse` and `tryparse` for `Float16`, `Float32`, `Float64` are written in Julia.
+  `tryparse(Float16, "70000")` is `nothing`, not `Inf16`.
+- `uuid5` hashes the raw bytes of the name. Names with a backslash give new UUIDs.
+- On Windows, project, manifest and source file names must match the case that the code looks up.
+- `base/userimg.jl` is not supported. Use PackageCompiler.jl.
+- `--trim` is removed. `Compiler.collect_and_infer_code` and JuliaC.jl replace it.
+- Syntax lowering uses JuliaLowering, written in Julia. `JULIA_USE_FLISP_LOWERING=1` restores the old one.
+  Optimized IR from `code_typed` can contain `Core.BindingPartition` and the new `Core.*global_partition` calls.
+- `Threads.Atomic` `a[] = v` is deprecated. Use `@atomic a[] = v`, `@atomic a[] += 1`, or `Threads.atomic_add!`.
+- `Mmap.Anonymous` is deprecated for `Mmap.SharedMemory`.
+
+### Libraries and tools
+
+**New functions:** `tap(f)`, `unsplat(f)`, `eachentry`, `readdir(path, DirEntry)`,
+`Base.@cpu_supports`, `Base.SignalCondition`, `kill(pid::Integer, signum)`,
+`Base.signal_name`, `StringView`, `@methods` in InteractiveUtils,
+`Threads.atomic_fence_heavy` and `atomic_fence_light`, `Base.set_binding_visibility!`.
+
+**`Threads.@threads` on comprehensions:** `@threads [f(i) for i in 1:n]`, including
+filtered, typed and multi-dimensional forms. `:static` and `:dynamic` keep element
+order, and `:greedy` does not.
+
+**Inference:** a branch such as `if !isnothing(x.field)` narrows the field type
+for immutable fields and `const` fields. Non-`const` mutable fields still need a local copy.
+
+**Test:** `context` keyword on `@test`; `broken` and `skip` on `@test_throws`,
+`@test_warn` and similar macros; `detect_closure_boxes` finds `Core.Box` from captured variables.
+
+**Pkg:**
+- A new SAT-based resolver (Resolver.jl) with detailed conflict reports. `JULIA_PKG_RESOLVER=maxsum` selects the old one.
+- `[compat-overrides]` in `Project.toml` replaces all compat constraints on a package for the active project.
+- `Pkg.add(from=env)`, `lazy=true`, `Pkg.instantiate(update_on_mismatch=true)`.
+- `Pkg.why` prints a tree. `forward=true` prints top-down.
+- Pkg keeps comments in `Project.toml`. Manifests get `environment_id`, and the format is `"2.2"`.
+- `pkg> precompile --monitor`, `--stop`, `--cancel`, `--noskip`, `--force`.
+
+**Command line and environment:** `-P` is short for `--project`. `--code-coverage` records hit or not
+by default, and `--code-coverage-mode=count` restores counts. `JULIA_PRECOMPILE_THREADS` sets the precompile thread budget.
+
+**Other:** `lazy"..."c`; docstrings on `@enum` members; `unix2datetime(...; localtime=true)`;
+the `n` format code for nanoseconds in `Dates`; `TOML` can round-trip comments;
+Markdown follows CommonMark more closely; Unicode 18.
+
 ---
 
 ## Version Compatibility Matrix
 
-| Feature | 1.6 | 1.7 | 1.8 | 1.9 | 1.10 | 1.11 | 1.12 | 1.13 |
-|---------|-----|-----|-----|-----|------|------|------|------|
-| `@spawn` (stable) | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| `@lock` | — | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| `@kwdef` (stable) | — | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| `const` struct fields | — | — | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| Package extensions | — | — | — | ✓ | ✓ | ✓ | ✓ | ✓ |
-| Native code caching | — | — | — | ✓ | ✓ | ✓ | ✓ | ✓ |
-| Parallel precompilation | — | — | — | — | ✓ | ✓ | ✓ | ✓ |
-| `@threads :dynamic` | — | — | — | — | ✓ | ✓ | ✓ | ✓ |
-| `ScopedValues` | — | — | — | — | — | ✓ | ✓ | ✓ |
-| `public` keyword | — | — | — | — | — | ✓ | ✓ | ✓ |
-| Redefinable types | — | — | — | — | — | — | ✓ | ✓ |
-| `Fix` type | — | — | — | — | — | — | ✓ | ✓ |
-| `FieldError` | — | — | — | — | — | — | ✓ | ✓ |
-| `--trim` (experimental) | — | — | — | — | — | — | ✓ | ✓ |
-| `@__FUNCTION__` | — | — | — | — | — | — | — | ✓ |
-| `nth`, `ispositive`/`isnegative` | — | — | — | — | — | — | — | ✓ |
+| Feature | 1.6 | 1.7 | 1.8 | 1.9 | 1.10 | 1.11 | 1.12 | 1.13 | 1.14 |
+|---------|-----|-----|-----|-----|------|------|------|------|------|
+| `@spawn` (stable) | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| `@lock` | — | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| `@kwdef` (stable) | — | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| `const` struct fields | — | — | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| Package extensions | — | — | — | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| Native code caching | — | — | — | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| Parallel precompilation | — | — | — | — | ✓ | ✓ | ✓ | ✓ | ✓ |
+| `@threads :dynamic` | — | — | — | — | ✓ | ✓ | ✓ | ✓ | ✓ |
+| `ScopedValues` | — | — | — | — | — | ✓ | ✓ | ✓ | ✓ |
+| `public` keyword | — | — | — | — | — | ✓ | ✓ | ✓ | ✓ |
+| Redefinable types | — | — | — | — | — | — | ✓ | ✓ | ✓ |
+| `Fix` type | — | — | — | — | — | — | ✓ | ✓ | ✓ |
+| `FieldError` | — | — | — | — | — | — | ✓ | ✓ | ✓ |
+| `--trim` (experimental) | — | — | — | — | — | — | ✓ | ✓ | — |
+| `@__FUNCTION__` | — | — | — | — | — | — | — | ✓ | ✓ |
+| `nth`, `ispositive`/`isnegative` | — | — | — | — | — | — | — | ✓ | ✓ |
+| `@label` / `break name` | — | — | — | — | — | — | — | — | ✓ |
+| `typegroup` | — | — | — | — | — | — | — | — | ✓ |
+| `@threads` comprehensions | — | — | — | — | — | — | — | — | ✓ |
+| `julia.edition` in Project.toml | — | — | — | — | — | — | — | — | ✓ |
+| `[compat-overrides]` | — | — | — | — | — | — | — | — | ✓ |
 
 ---
 
@@ -402,6 +514,17 @@ For packages:
 - Check code that depends on the return value of `@doc` or calls `macroexpand`
   with `Meta.unescape`/`Meta.reescape`.
 - Replace `merge(f, d1, d2)` calls with `mergewith(f, d1, d2)`.
+- On Apple Silicon, `--threads=auto` now counts all cores, so the default thread count rises.
+
+### 1.13 → 1.14
+
+- Remove `--trim`. It no longer exists.
+- Look for code that sets `task.result`, relies on `Type{T} <: DataType`, or assigns `A[I...] = X` with mismatched shapes.
+- Remove duplicate `include` calls and any redefinition of a constant or method in a package.
+- Replace `a[] = v` on `Threads.Atomic` with `@atomic a[] = v`.
+- Check `uuid5` names, `isspace` assumptions, and `tryparse(Float16, ...)` on out-of-range input.
+- Packages that inspect optimized IR need to handle `Core.BindingPartition` forms.
+- Set `julia.edition` only when the project requires 1.14 or later.
 
 ---
 
@@ -413,7 +536,8 @@ For packages:
 - `@kwdef` is public API from Julia 1.7+.
 - Missing-field access raises `FieldError` (not `ErrorException`) from 1.12+; redefinable types and `Base.Fix` are also 1.12+.
 - `@__FUNCTION__`, `nth`, `ispositive`/`isnegative`, `Iterators.findeach`, and `LazyScopedValue` are 1.13+.
-- The current stable release is 1.13.4 (2026-11-13); the LTS is 1.10.
+- `@label` with `break name`, `typegroup`, `tap`, `unsplat`, `+%`/`-%`/`*%`, `@threads` comprehensions, `[compat-overrides]`, and `julia.edition` are 1.14+.
+- The LTS is 1.10. 1.13.5 (2026-12-10) is the latest 1.13 patch release.
 - `hash` values are not stable across Julia versions — string hashing changed in 1.13.
 
 ## What an Agent Must Not Infer Without Evidence
@@ -421,8 +545,9 @@ For packages:
 - That a package's `[compat]` bound reflects the minimum actually required — it may be set conservatively.
 - That `Requires.jl` is still the right approach — check Julia version before recommending it.
 - That `Base.@kwdef` is available on 1.6 — it exists but was `Base.@kwdef` (not re-exported) and is considered internal before 1.7.
-- That `Threads.@threads` comprehensions, `tap(f)`, `@label` with `break name`, `typegroup` mutually-recursive types, or the wrapping operators `+%`/`-%`/`*%` exist in 1.13. These are Julia **1.14** (beta) features, not 1.13 — do not attribute them to 1.13.
-- That 1.14 features are available on 1.13. 1.14 is in beta as of 2026-11; check `VERSION` before relying on any feature newer than the project's Julia.
+- That `Threads.@threads` comprehensions, `tap(f)`, `@label` with `break name`, `typegroup` mutually-recursive types, or the wrapping operators `+%`/`-%`/`*%` exist in 1.13. These are Julia **1.14** features, not 1.13: do not attribute them to 1.13.
+- That 1.14 features are available on 1.13. Check `VERSION` before relying on any feature newer than the project's Julia.
+- That `--trim` exists on 1.14. It was removed.
 
 ## What Requires Whole-Program Analysis
 

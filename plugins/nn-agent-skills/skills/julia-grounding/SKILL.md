@@ -1,7 +1,7 @@
 ---
 name: julia-grounding
 description: >-
-  Authoritative grounding in real Julia (1.6–1.13) semantics for coding agents:
+  Authoritative grounding in real Julia (1.6–1.14) semantics for coding agents:
   multiple dispatch and method selection, the type system and type stability,
   scoping and macros, toolchain (Pkg/JET/Revise), what changed across versions,
   error taxonomy, packaging, and footguns. Read before reasoning about,
@@ -23,8 +23,8 @@ reference that matches your question:
 | Type hierarchy, abstract vs concrete, parametric types, `Union`, `where` clauses, type stability, constructors | `references/types.md` |
 | Base and stdlib function names, mutation convention (`!`), what needs `using`, what is **not** in stdlib | `references/stdlib.md` |
 | Pkg.jl, JuliaFormatter, JET.jl, Aqua.jl, Revise.jl, Cthulhu.jl, BenchmarkTools | `references/toolchain.md` |
-| What changed in 1.6–1.13; package extensions, native code caching, ScopedValues, redefinable types, FieldError; compat bounds | `references/versions.md` |
-| Why did this fail? (MethodError, BoundsError, UndefVarError, InexactError, OverflowError) | `references/errors.md` |
+| What changed in 1.6–1.14; package extensions, native code caching, ScopedValues, redefinable types, FieldError, editions, `@label`; compat bounds | `references/versions.md` |
+| Why did this fail? (look up an error message, such as `MethodError`, `BoundsError`, `UndefVarError`, `InexactError`) | `references/errors.md` |
 | Footguns: type instability from globals, soft scope, 1-based indexing, column-major arrays, integer overflow, broadcasting | `references/sharp-edges.md` |
 | Pkg.jl programmatic API — never write UUIDs by hand; add/rm/update/develop, Project.toml compat, environments | `references/packages.md` |
 

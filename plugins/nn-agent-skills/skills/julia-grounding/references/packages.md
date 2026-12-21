@@ -184,6 +184,13 @@ Test = "8dfed614-e22c-5e08-85e1-65c5234f0b40"   # stdlib UUID — OK to have her
 test = ["Test"]
 ```
 
+### Julia 1.14 additions
+
+- `[compat-overrides]` replaces every compat constraint on a package, including the ones set by its dependents, for the active project only. Use it to test a new release that a dependency does not allow yet.
+- The resolver is SAT-based and reports each conflict with the compat chain behind it. `JULIA_PKG_RESOLVER=maxsum` selects the old resolver.
+- `Pkg.add(from=env)` copies the direct dependencies of another environment, such as `"@v1.13"`. `lazy=true` edits the project and manifest without installing.
+- `julia.edition` in `Project.toml` selects the syntax version. See `versions.md`.
+
 ### `[compat]` version syntax
 
 | Entry | Meaning |

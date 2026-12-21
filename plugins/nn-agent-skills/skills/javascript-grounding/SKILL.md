@@ -5,21 +5,20 @@ description: >-
   inheritance, the four `this`-binding rules, closures and var/let/const scoping,
   the event loop, promises and async/await, ESM vs CommonJS, coercion, and the
   language's many footguns (typeof null, NaN, == coercion, sparse arrays). Read
-  before reasoning about, explaining, or editing JavaScript. Narrower coverage
-  than the Python and Julia skills — two topics so far. Pull the topic reference
-  that matches the question.
+  before reasoning about, explaining, or editing JavaScript. Pull the topic
+  reference that matches the question.
 ---
 
 # JavaScript grounding
 
 Ground yourself in what JavaScript actually does at runtime before editing or
-explaining it. Coverage is narrower than the Python and Julia skills — two topic
-references so far. Read the one that matches your question:
+explaining it. Read the reference that matches your question:
 
 | Question | Read |
 |----------|------|
 | What does this code actually do? (`var`/`let`/`const`, scoping, hoisting, closures, `this` binding, prototypes, event loop, promises, async/await, ESM vs CJS, coercion) | `references/semantics.md` |
 | Footguns: `typeof null`, `NaN`, `-0`, `==` coercion, `parseInt` radix, `var` hoisting, `this` loss, sparse arrays, floating point, `switch` fall-through, UTF-16 strings | `references/sharp-edges.md` |
+| Why did this fail? (an exception message, such as `Cannot read properties of undefined`, `x is not a function`, `ERR_REQUIRE_ESM`) | `references/errors.md` |
 
 ## Grounding the Active Version
 

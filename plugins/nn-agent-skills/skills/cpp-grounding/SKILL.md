@@ -27,6 +27,7 @@ compiler. Read the reference that matches your question:
 | Undefined behavior: signed overflow, dangling refs/iterators, uninitialized reads, narrowing, `nullptr`, moved-from | `references/sharp-edges.md` |
 | What each standard added (C++11–23, C++26 in progress); `-std`; support vs standard | `references/versions.md` |
 | Compilers and flags, sanitizers (ASan/UBSan/TSan), CMake, clang-format/clang-tidy, debugging | `references/toolchain.md` |
+| Why did this fail? (a compiler, linker, or sanitizer message, such as `undefined reference`, `no matching function`, `heap-use-after-free`) | `references/errors.md` |
 
 ## Grounding the Active Version
 

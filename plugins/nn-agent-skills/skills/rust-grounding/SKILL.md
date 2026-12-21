@@ -26,6 +26,7 @@ question from "which release." Read the reference that matches your question:
 | Editions 2015/2018/2021/2024 vs release-gated features; what changed when; migration | `references/versions.md` |
 | cargo (`check`/`build`/`test`), clippy, rustfmt, rust-analyzer, miri; diagnosing errors | `references/toolchain.md` |
 | Crates/packages/workspaces, `Cargo.toml` vs `Cargo.lock`, semver caret rules, features, `cargo add` | `references/packages.md` |
+| Why did this fail? (an error code or message, such as `E0382`, `E0502`, `E0308`, a panic) | `references/errors.md` |
 
 ## Grounding the Active Version
 

@@ -1,337 +1,44 @@
-# Python Error Taxonomy
-
-This skill maps Python exception messages to root causes and fixes. For each error type, it also lists what an agent commonly guesses wrong.
-
----
-
-## `TypeError`
-
-**Message pattern:** `TypeError: unsupported operand type(s) for +: 'int' and 'str'`
-
-**Root cause:** An operation was applied to values of the wrong type.
-
-**Common triggers and fixes:**
-
-```python
-# Arithmetic on incompatible types
-1 + "2"          # TypeError — coerce first: int("2") or str(1) + "2"
-
-# Calling a non-callable
-x = 42
-x()              # TypeError: 'int' object is not callable
-
-# Wrong number of arguments
-def f(a, b): ...
-f(1)             # TypeError: f() missing 1 required positional argument: 'b'
-
-# None where a value is expected
-result = None
-result + 1       # TypeError: unsupported operand type(s) for +: 'NoneType' and 'int'
-# Root cause: the function that produced `result` returned None, not a number
-
-# Iteration on a non-iterable
-for x in 42:     # TypeError: 'int' object is not iterable
-    ...
-```
-
-**Agent trap:** `'NoneType' object is not subscriptable` and `'NoneType' object is not iterable` are **TypeErrors** — they mean a variable is `None` when something else was expected. The fix is upstream: find what returned `None` instead of the expected value.
-
----
-
-## `AttributeError`
-
-**Message pattern:** `AttributeError: 'list' object has no attribute 'add'`
-
-**Root cause:** Accessing a method or attribute that does not exist on that type.
-
-**Common hallucinated names and their correct equivalents:**
-
-| Wrong | Correct | Type |
-|-------|---------|------|
-| `list.add(x)` | `list.append(x)` | list |
-| `list.remove_at(i)` | `del list[i]` or `list.pop(i)` | list |
-| `dict.get_default(k, v)` | `dict.get(k, v)` | dict |
-| `str.split_lines()` | `str.splitlines()` | str |
-| `str.upcase()` / `str.to_upper()` | `str.upper()` | str |
-| `str.downcase()` / `str.to_lower()` | `str.lower()` | str |
-| `str.trim()` | `str.strip()` | str |
-| `str.contains(s)` | `s in str` | str |
-| `set.add_all(iterable)` | `set.update(iterable)` | set |
-| `object.to_string()` | `str(object)` | any |
-
-**Agent trap:** Always look up the actual method name rather than guessing from other languages. Python method names are lowercase with underscores, not camelCase.
-
----
-
-## `NameError` and `UnboundLocalError`
-
-**NameError message:** `NameError: name 'x' is not defined`
-**UnboundLocalError message:** `UnboundLocalError: local variable 'x' referenced before assignment`
-
-**Root causes:**
-
-```python
-# NameError: variable simply doesn't exist in scope
-print(undefined_var)   # NameError
-
-# UnboundLocalError: variable assigned somewhere in function, but used before assignment
-x = 10
-
-def f():
-    print(x)   # UnboundLocalError — x is treated as local because of the assignment below
-    x = 20     # Python sees this assignment and makes x local for the whole function
-```
-
-**Why UnboundLocalError is confusing:** If a function *ever* assigns to a variable name, Python treats that name as **local to the entire function**. A reference before the assignment raises `UnboundLocalError` even though a global with that name exists.
-
-**Fix:** Use `global x` or `nonlocal x` to reference an outer variable, or restructure to avoid the early reference.
-
----
-
-## `ImportError` and `ModuleNotFoundError`
-
-**Message patterns:**
-- `ModuleNotFoundError: No module named 'requests'`
-- `ImportError: cannot import name 'TypeAlias' from 'typing'`
-- `ImportError: attempted relative import with no known parent package`
-
-**Root causes and fixes:**
-
-```python
-# Module not installed
-import requests   # ModuleNotFoundError if requests not installed
-# Fix: pip install requests
-
-# Name doesn't exist in that module (version mismatch, typo, or hallucinated name)
-from typing import TypeAlias   # ImportError on Python < 3.10
-# Fix: from typing_extensions import TypeAlias  (for older Python)
-
-# Circular import
-# a.py imports b.py which imports a.py
-# Fix: restructure to remove the cycle, or use local imports
-
-# Relative import outside a package
-from . import utils   # ImportError if running the file directly, not as part of a package
-# Fix: run as `python -m package.module` not `python module.py`
-```
-
-**Agent trap:** Before using `from typing import X`, verify `X` exists in the target Python version. Many typing constructs were added in 3.8, 3.9, 3.10, 3.11, or 3.13. Use `typing_extensions` for backporting. See `python/types` skill for the version-by-version breakdown.
-
----
-
-## `KeyError`
-
-**Message pattern:** `KeyError: 'username'`
-
-**Root cause:** Accessing a dictionary key that does not exist.
-
-```python
-d = {"name": "Alice"}
-d["username"]        # KeyError: 'username'
-
-# Safe alternatives:
-d.get("username")            # returns None if missing
-d.get("username", "guest")   # returns default if missing
-"username" in d              # check existence
-
-# defaultdict — auto-creates missing keys
-from collections import defaultdict
-d = defaultdict(list)
-d["new_key"].append(1)  # no KeyError; creates empty list automatically
-```
-
-**Agent trap:** `dict["key"]` raises `KeyError` if the key is absent. `dict.get("key")` returns `None`. These are not interchangeable — use `get()` when absence is expected, `[]` when absence is a bug.
-
----
-
-## `IndexError`
-
-**Message pattern:** `IndexError: list index out of range`
-
-**Root cause:** Accessing a sequence index that is out of bounds.
-
-```python
-xs = [1, 2, 3]
-xs[3]    # IndexError — valid indices are 0, 1, 2
-xs[-4]   # IndexError — valid negative indices are -1, -2, -3
-
-# Safe access:
-xs[i] if 0 <= i < len(xs) else default
-```
-
-**Agent trap:** Python lists are 0-indexed. The last element is `xs[-1]` or `xs[len(xs)-1]`. `xs[len(xs)]` is always out of bounds.
-
----
-
-## `ValueError`
-
-**Message pattern:** `ValueError: invalid literal for int() with base 10: 'abc'`
-
-**Root cause:** A function received a value of the right type but an invalid value.
-
-```python
-int("abc")          # ValueError — not a valid integer string
-float("not a num")  # ValueError
-int("3.14")         # ValueError — use float("3.14") first, or int(float("3.14"))
-
-[1, 2, 3].index(99)  # ValueError: 99 is not in list
-[1, 2, 3].remove(99) # ValueError: list.remove(x): x not in list
-
-import math
-math.sqrt(-1)        # ValueError: math domain error (use cmath.sqrt for complex)
-```
-
----
-
-## `ZeroDivisionError`
-
-**Message pattern:** `ZeroDivisionError: division by zero`
-
-```python
-1 / 0       # ZeroDivisionError
-1 // 0      # ZeroDivisionError
-1 % 0       # ZeroDivisionError
-
-# Note: float division by zero gives inf, not an exception, in NumPy arrays
-import numpy as np
-np.float64(1.0) / np.float64(0.0)  # inf (with RuntimeWarning), not an exception
-```
-
----
-
-## `StopIteration` leaking from generators
-
-**Message pattern:** `StopIteration` propagates out of a function decorated with `@asyncio.coroutine` or similar.
-
-**Root cause (PEP 479, Python 3.7+):** If `StopIteration` is raised *inside* a generator function (including one called from a generator), it converts to `RuntimeError: generator raised StopIteration`.
-
-```python
-def inner():
-    raise StopIteration   # intent: stop iteration
-
-def gen():
-    inner()               # RuntimeError in 3.7+
-
-# Fix: raise the correct exception type or return
-def gen():
-    return  # implicit StopIteration at the generator boundary — correct
-```
-
----
-
-## `RecursionError`
-
-**Message pattern:** `RecursionError: maximum recursion depth exceeded`
-
-**Root cause:** Infinite recursion or recursion too deep for Python's stack.
-
-Default limit: 1000 frames. Change with `sys.setrecursionlimit(n)` (rarely the right fix — usually the recursion is unbounded).
-
----
-
-## `RuntimeWarning: coroutine was never awaited`
-
-**Message:** `RuntimeWarning: coroutine 'f' was never awaited`
-
-**Root cause:** An `async def` function was called without `await`.
-
-```python
-async def fetch(url): ...
-
-result = fetch(url)   # Wrong: returns a coroutine object, does not run it
-result = await fetch(url)  # Correct (inside async context)
-
-# To run from sync context:
-import asyncio
-result = asyncio.run(fetch(url))
-```
-
-**Agent trap:** `async def` functions return coroutines, not values. Forgetting `await` is the single most common async mistake. The `RuntimeWarning` appears only if the coroutine is garbage-collected without being awaited — some code paths may silently do nothing without any warning.
-
----
-
-## `SyntaxError` and `IndentationError`
-
-**SyntaxError:** invalid Python syntax — unterminated strings, missing colons, invalid expressions.
-
-**IndentationError:** inconsistent indentation. Most common cause: mixing tabs and spaces.
-
-```
-IndentationError: unexpected indent
-IndentationError: unindent does not match any outer indentation level
-TabError: inconsistent use of tabs and spaces in indentation
-```
-
-**Fix:** Configure your editor to always use spaces (PEP 8 recommendation). Never mix tabs and spaces in the same file. Run `python -tt file.py` to detect tab/space mixing.
-
----
-
-## `OSError` / `FileNotFoundError` / `PermissionError`
-
-These are all subclasses of `OSError`:
-
-```python
-open("missing.txt")        # FileNotFoundError (subclass of OSError)
-open("/root/secret", "w")  # PermissionError (subclass of OSError)
-```
-
-**Hierarchy:**
-```
-OSError
-├── FileNotFoundError  (errno 2)
-├── PermissionError    (errno 13)
-├── FileExistsError    (errno 17)
-├── IsADirectoryError  (errno 21)
-├── TimeoutError       (errno 110)
-└── ConnectionError
-    ├── BrokenPipeError
-    ├── ConnectionAbortedError
-    ├── ConnectionRefusedError
-    └── ConnectionResetError
-```
-
-Catch the specific subclass when you intend to handle a specific condition; catch `OSError` to handle any filesystem/IO error.
-
----
-
-## `NotImplementedError` vs `NotImplemented`
-
-**`NotImplementedError`** (exception): raised by abstract methods to signal that a subclass must implement them.
-
-**`NotImplemented`** (singleton, not an exception): returned by binary operator methods (`__add__`, etc.) to tell Python to try the reflected operation. It is **not** raised.
-
-```python
-class Base:
-    def process(self):
-        raise NotImplementedError("subclasses must implement process()")
-
-class MyNum:
-    def __add__(self, other):
-        if not isinstance(other, MyNum):
-            return NotImplemented   # not raise — return!
-        return MyNum(self.value + other.value)
-```
-
-**Agent trap:** Returning `NotImplemented` instead of raising `NotImplementedError`, or raising `NotImplemented` (which silently becomes a truthy non-error value in some contexts), are both bugs.
-
----
-
-## `AssertionError`
-
-Raised when an `assert` statement fails. Assertions are stripped when Python runs with `-O` (optimize). **Never use assert for input validation in production code** — use explicit `if`/`raise` instead.
-
----
-
-## What an Agent May Safely Infer
-
-- `'NoneType' object is not ...` means a variable is `None`; look for what returned `None` upstream.
-- `UnboundLocalError` means Python detected an assignment to that name somewhere in the function; use `global`/`nonlocal` or restructure.
-- `ModuleNotFoundError` on a standard library module (e.g., `requests`, `numpy`) means it is not installed, not that the name is wrong.
-- `RuntimeWarning: coroutine was never awaited` always means a missing `await`.
-
-## What an Agent Must Not Infer Without Evidence
-
-- That catching `Exception` covers `KeyboardInterrupt` or `SystemExit` — those inherit from `BaseException`, not `Exception`.
-- That `list.add()` exists — it does not; the method is `append()`.
-- That a `ValueError` from `int()` means the string is empty — it means the string is non-numeric; empty string also raises `ValueError`.
-- That `StopIteration` inside a generator is safe in Python 3.7+ — it becomes `RuntimeError`.
+# Messages and exceptions
+
+Search this page for a few plain words of what you see. Quoted names in a message (variables, modules) are not in the table, so search the fixed words. The most common come first.
+
+| Seen | Cause | Write |
+|---|---|---|
+| `'NoneType' object is not subscriptable`, `is not iterable`, `has no attribute 'x'`, `unsupported operand type(s) for +: 'NoneType' and 'int'` | A function returned `None`. Mutators such as `list.sort()`, `list.append()` and `dict.update()` return `None` on purpose. | Find what produced the `None`. Use `sorted(xs)` for a new list, or call the mutator on its own line. Fix upstream, not at the failing line. |
+| `UnboundLocalError: local variable 'x' referenced before assignment` | One assignment anywhere in a function makes the name local in the whole function. | `global x` or `nonlocal x` at the top of the function, or pass the value as a parameter. |
+| `ModuleNotFoundError: No module named 'x'` | The package is not installed in the interpreter that runs the code. This is often the wrong environment. | `uv add x`, or `uv pip install x` in the active venv. Check with `uv run python -c "import sys; print(sys.executable)"`. |
+| `ModuleNotFoundError: No module named 'pkg.mod'` after a rename or move | Wrong working directory, or a missing `__init__.py` with a non-namespace layout. | Run from the project root with `python -m pkg.mod`, or install the project in editable mode. |
+| `ImportError: cannot import name 'X' from 'typing'` | `X` is newer than the interpreter. `TypeAlias` and `ParamSpec` need 3.10, `Self` and `LiteralString` need 3.11, `override` needs 3.12, `ReadOnly` needs 3.13. | `from typing_extensions import X`, or raise `requires-python`. See `types.md` and `versions.md`. |
+| `ImportError: cannot import name 'X' from partially initialized module` | Circular import. | Move the shared code to a third module, or import inside the function that needs it. |
+| `ImportError: attempted relative import with no known parent package` | The file ran as a script. | `python -m package.module` from the project root. |
+| `TypeError: f() missing 1 required positional argument: 'b'`, `takes 2 positional arguments but 3 were given` | A call has the wrong arity. In a method, the count includes `self`. | Match the signature. A message that counts one extra argument means a missing `self` or a missing `@staticmethod`. |
+| `TypeError: 'int' object is not callable`, `'module' object is not callable` | A name shadows a function or module, such as `sum = 0` or `import tqdm` used as `tqdm(...)`. | Rename the variable, or `from tqdm import tqdm`. |
+| `TypeError: 'X' object is not iterable`, `'int' object is not iterable` | A scalar went where a sequence goes, or a generator was already consumed. | Wrap a scalar in a list. Call `list(gen)` once and reuse the list. |
+| `TypeError: unsupported operand type(s) for +: 'int' and 'str'`, `can only concatenate str (not "int") to str` | Python does no implicit coercion. | `f"{a}{b}"`, `str(n)`, or `int(s)`. |
+| `TypeError: unhashable type: 'list'` (also `'dict'`, `'set'`) | A mutable value is a dict key or set member. | `tuple(xs)`, or `frozenset(s)`. |
+| `AttributeError: 'list' object has no attribute 'add'`, `'str' object has no attribute 'trim'` | A method name came from another language. | `append` or `extend`, `strip`, `upper`, `lower`, `splitlines`. Use `s in xs` for contains. `set.add` and `set.update` are the set forms. Check the object's real type with `type(x)`. |
+| `AttributeError: module 'x' has no attribute 'y'` | A local file named `x.py` shadows the library, or `y` is newer than the installed version. | Rename the local file and delete its `__pycache__`. Check the version with `x.__version__`. |
+| `KeyError: 'username'` | A missing dict key. | `d.get(k, default)` when absence is expected. `d[k]` when absence is a bug. `defaultdict(list)` for grouping. |
+| `IndexError: list index out of range`, `string index out of range` | Valid indices are `0` to `len-1` and `-1` to `-len`. | Use `xs[-1]` for the last item. Check `if xs` before `xs[0]`. Prefer `for x in xs`. |
+| `ValueError: invalid literal for int() with base 10: ''` | The string is not an integer. An empty string and `"3.14"` both fail. | `int(float(s))` for `"3.14"`. Validate before parsing. |
+| `ValueError: too many values to unpack (expected 2)`, `not enough values to unpack` | The right side has a different length. A dict unpacks to keys only. | `for k, v in d.items()`. Use `a, *rest = xs` for variable length. |
+| `ValueError: x not in list`, `list.remove(x): x not in list` | `index` and `remove` raise when the item is absent. | `if x in xs` first, or `try`/`except ValueError`. |
+| `ValueError: math domain error` | `math.sqrt(-1)` and `math.log(0)` raise. | `cmath.sqrt` for complex results. Test the domain first. |
+| `ZeroDivisionError: division by zero`; also `float division by zero`, `integer modulo by zero` | `/`, `//` and `%` raise on a zero divisor. NumPy floats return `inf` or `nan` with a `RuntimeWarning` instead. | Guard the divisor. Do not add `try`/`except` unless zero is an expected input. |
+| `RuntimeWarning: coroutine 'f' was never awaited` | An `async def` call returned a coroutine, and nothing ran it. The warning prints only when the coroutine is garbage collected. | `await f()` inside async code, `asyncio.run(f())` at the top level, `asyncio.create_task(f())` to run it in the background. |
+| `RuntimeError: asyncio.run() cannot be called from a running event loop`, `This event loop is already running` | Nested loop, usually in Jupyter or inside an async function. | `await` the coroutine directly. In Jupyter, use top-level `await`. |
+| `RuntimeError: generator raised StopIteration` | Since 3.7 (PEP 479), `StopIteration` inside a generator body becomes `RuntimeError`. | `return` to end a generator. Catch `StopIteration` around `next()` calls inside it. |
+| `RuntimeError: dictionary changed size during iteration`, `Set changed size during iteration` | The loop body adds or removes keys. | Iterate over `list(d)` or `list(d.items())`, or build a new dict. |
+| `RecursionError: maximum recursion depth exceeded` | Missing base case, or the recursion is deeper than 1000 frames. | Fix the base case. Use a loop or an explicit stack for deep data. `sys.setrecursionlimit` is the last resort. |
+| `SyntaxError: invalid syntax` at a line that looks right | The real error is often the previous line: unclosed bracket, missing comma, or `match`/`except*`/`X \| Y` syntax newer than the interpreter. | Read the line above. Check `python --version` against `versions.md`. |
+| `IndentationError: unexpected indent`, `unindent does not match any outer indentation level`, `TabError` | Mixed tabs and spaces, or a bad paste. | Use 4 spaces. `ruff format` rewrites the file. |
+| `FileNotFoundError: [Errno 2] No such file or directory: 'x'` | Relative paths resolve against the working directory, not the script. | `Path(__file__).parent / "x"`. Print `Path.cwd()` to check. |
+| `PermissionError: [Errno 13]`, `IsADirectoryError`, `FileExistsError` | `OSError` subclasses from the file system call. | Catch the specific subclass. Catch `OSError` for any I/O failure. |
+| `UnicodeDecodeError: 'utf-8' codec can't decode byte`, `UnicodeEncodeError: 'charmap' codec` | The file is not UTF-8, or the platform default encoding is not UTF-8 (Windows). | `open(p, encoding="utf-8")`. For unknown input, `errors="replace"`, or open in `"rb"` mode. |
+| `NotImplementedError` raised by your own operator method | Binary operator methods signal "unsupported operand" by returning `NotImplemented`. They do not raise. | `return NotImplemented` in `__add__`, `__eq__` and the like. Raise `NotImplementedError` only in abstract methods. |
+| `TypeError: Can't instantiate abstract class X with abstract method m` | A subclass of an `ABC` does not override every `@abstractmethod`. | Implement `m`, or do not instantiate the base class. |
+| `TypeError: X() takes no arguments`, `__init__() got an unexpected keyword argument` | A class has no `__init__`, or a dataclass lacks the field. | Add the field to the dataclass, or the parameter to `__init__`. |
+| `AssertionError` in code that depends on it for checks | `python -O` strips `assert`. | `if not cond: raise ValueError(...)` for input validation. |
+| `except Exception` did not catch `Ctrl-C` or `sys.exit()` | `KeyboardInterrupt`, `SystemExit` and `GeneratorExit` derive from `BaseException`. | Catch the specific exceptions. Do not use bare `except:`. |
+| `error: externally-managed-environment` from `pip install` | PEP 668: the system interpreter refuses installs. | `uv venv && uv pip install x`, or `uv add x` in a project. |
+| `mypy`: `Incompatible types in assignment`; `pyright`: `"X" is not a known attribute of "None"` | The value may be `None`. The checker is right even if the code runs. | Narrow with `if x is not None`. Do not add `# type: ignore` first. |

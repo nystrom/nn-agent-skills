@@ -1,0 +1,44 @@
+# Messages and exceptions
+
+Search this page for a few plain words of what you see. Quoted names in a message (variables, properties) are not in the table. Messages differ by engine: V8 (Chrome, Node, Deno) phrases come first, then Firefox and Safari. The most common come first.
+
+| Seen | Cause | Write |
+|---|---|---|
+| `TypeError: Cannot read properties of undefined (reading 'x')`; Firefox `x is undefined`; Safari `undefined is not an object (evaluating 'a.x')` | The value before the `.` is `undefined`. A missing property, a function with no `return`, an array index out of range, an `async` result that was not awaited, or a destructured value. | Find what produced `undefined`. `a?.x` or a default (`a ?? {}`) only when absence is valid. `await` the promise. |
+| `TypeError: Cannot read properties of null (reading 'x')` | `null` from `querySelector`, `getElementById`, `JSON.parse("null")`, or `RegExp.exec`. | The script ran before the DOM. Move it after the element, or use `defer`. Check `if (el)`. |
+| `TypeError: Cannot set properties of undefined (setting 'x')` | Assignment into a missing object. | Create the object first: `obj.a ??= {}`. |
+| `TypeError: x is not a function` | A wrong name, a property that is not a function, a method detached from its object, or `undefined` from a failed import. | `console.log(typeof x)`. Check the import form (default or named). `arr.map` on a non-array fails here: check `Array.isArray`. |
+| `TypeError: x is not iterable`, `undefined is not iterable (cannot read property Symbol(Symbol.iterator))` | `for...of`, spread, or array destructuring on a non-iterable, often a plain object or `undefined`. | `Object.entries(o)` for objects. Default: `const [a, b] = x ?? []`. |
+| `TypeError: Cannot destructure property 'x' of 'undefined' as it is undefined` | Destructuring a missing argument. | Default the parameter: `function f({ x } = {})`. |
+| `TypeError: Assignment to constant variable.` | A `const` binding was reassigned. | `let`, or mutate the object (`const` does not freeze contents). |
+| `TypeError: Cannot assign to read only property 'x' of object`; `Cannot add property x, object is not extensible` | The object is frozen, or the module is in strict mode (ES modules always are). Sloppy mode fails silently. | Copy first: `{ ...o, x: 1 }`. Check for `Object.freeze`. |
+| `TypeError: Class constructor X cannot be invoked without 'new'` | A class was called as a function. | `new X()`. |
+| `TypeError: X is not a constructor` | An arrow function, a method, or a wrong import. | Use a `function` or a class. Fix the import form. |
+| `ReferenceError: x is not defined` | A typo, a missing import, a block-scoped variable used outside its block, or a browser global in Node (or the reverse: `window`, `document`, `process`, `require`). | Import it. Declare outside the block. Guard with `typeof window !== "undefined"`. |
+| `ReferenceError: Cannot access 'x' before initialization` | `let`, `const`, or `class` used before its declaration (temporal dead zone). Also from circular imports. | Move the declaration up, or break the import cycle. |
+| `ReferenceError: require is not defined in ES module scope`; `__dirname is not defined` | An ES module has no CommonJS globals. | `import x from "x"`; `import { createRequire } from "node:module"`; `import.meta.dirname` (Node 20.11 and later) or `fileURLToPath(import.meta.url)`. |
+| `SyntaxError: Cannot use import statement outside a module`; `Unexpected token 'export'` | The file is loaded as CommonJS or a classic script. | `"type": "module"` in `package.json`, a `.mjs` extension, or `<script type="module">`. |
+| `Error [ERR_REQUIRE_ESM]: require() of ES Module`; `ERR_MODULE_NOT_FOUND`; `ERR_UNSUPPORTED_DIR_IMPORT` | CJS and ESM mixing, or a missing extension in an ESM relative import. | `await import("x")`. Write `./x.js` in specifiers. Import a directory through its `index.js` path. Check `versions.md` for `require(esm)` in recent Node. |
+| `SyntaxError: Unexpected token '<'`, `Unexpected token < in JSON at position 0` | A JSON or JavaScript request returned HTML, usually a 404 or an error page. | Print `res.status` and the first bytes of `await res.text()`. Check the URL and base path. |
+| `SyntaxError: Unexpected end of JSON input`; `"undefined" is not valid JSON`; `Unexpected token o in JSON at position 1` | `JSON.parse` received an empty string, `undefined`, or an object coerced to `"[object Object]"`. | Parse only a string. Check `res.ok` and a non-empty body. |
+| `SyntaxError: Unexpected token`, `missing ) after argument list`, `Unexpected identifier` | A syntax error. The real fault is often on the line above: a missing comma, bracket, or quote. | Read the previous line. Use `await` only in `async` functions or modules. |
+| `SyntaxError: await is only valid in async functions and the top level bodies of modules` | `await` in a non-async function, or top-level `await` in CommonJS. | Mark the function `async`. Use an ES module for top-level `await`. |
+| `UnhandledPromiseRejection`, `Uncaught (in promise)` | A rejected promise has no handler. Node 15 and later exits the process. | `await` inside `try`/`catch`, or `.catch(...)`. A forgotten `await` is the usual cause. |
+| `[object Promise]` printed, `Promise { <pending> }`, or a `.then is not a function` mismatch | An `async` function result used without `await`. | `await f()`. All `async` functions return promises, even for a plain `return 1`. |
+| `forEach` with `await` inside does not wait | `forEach` ignores the returned promises. | `for (const x of xs) await f(x)`, or `await Promise.all(xs.map(f))` for parallel work. |
+| `RangeError: Maximum call stack size exceeded` | Unbounded recursion, or a getter, `toString`, or `toJSON` that calls itself. | Add a base case. Use a loop for deep data. |
+| `RangeError: Invalid array length`, `Invalid string length`, `Invalid time value` | A negative or fractional length, or `new Date("junk").toISOString()`. | Check `Number.isInteger(n) && n >= 0`. Validate dates: `Number.isNaN(d.getTime())`. |
+| `TypeError: Converting circular structure to JSON` | `JSON.stringify` on an object with a cycle (DOM nodes, `req`, ORM models). | Serialize a plain subset, or use a replacer that drops the cycle. |
+| `TypeError: Do not know how to serialize a BigInt` | `JSON.stringify` does not support `BigInt`. | `JSON.stringify(x, (k, v) => typeof v === "bigint" ? v.toString() : v)`. |
+| `TypeError: Cannot mix BigInt and other types, use explicit conversions` | `1n + 1`. | `BigInt(n)` or `Number(b)`. |
+| `TypeError: Failed to fetch`, `NetworkError when attempting to fetch resource`; CORS: `blocked by CORS policy` | A network failure, a blocked mixed-content request, or a missing CORS header. `fetch` rejects only on network failure, not on HTTP 404 or 500. | Check `res.ok`. Fix CORS on the server (the browser cannot bypass it). Check the console's Network tab for the preflight. |
+| `TypeError: fetch failed` in Node, with `cause: ECONNREFUSED`, `ENOTFOUND`, or `UND_ERR_*` | The real error is in `err.cause`. | Print `err.cause`. Check host, port and DNS. |
+| `NaN` or `[object Object]` or `undefined` in output; no exception | Implicit coercion: `"5" * "a"`, `"" + {}`, a missing property. | `Number(x)`, then `Number.isNaN`. `JSON.stringify(o)` for objects. `String(x)` is explicit. |
+| `"10" + 1 === "101"`; `[10, 9, 1].sort()` gives `[1, 10, 9]` | `+` concatenates when either operand is a string. `sort` compares as strings by default. | `Number(s) + 1`. `xs.sort((a, b) => a - b)`. |
+| `this` is `undefined` or wrong inside a callback | A method was detached from its object. Arrow functions capture `this` lexically, and `function` does not. | Arrow function, `.bind(this)`, or an arrow class field. |
+| `Warning: Each child in a list should have a unique "key" prop` (React) | The list items have no stable key. | `key={item.id}`. An array index is acceptable only for static lists. |
+| `Error: Cannot find module 'x'` (Node CJS) | The package is not installed, or the path is wrong. | `npm i x`. Check the relative path and the extension. |
+| `npm ERR! code ERESOLVE`, `could not resolve peer dependency` | Conflicting peer ranges. | Update the conflicting package. `--legacy-peer-deps` only as a last step. |
+| `Error: listen EADDRINUSE: address already in use :::3000` | The port is already used by another process. | Stop the old process (`lsof -i :3000`), or change the port. |
+| `Error: ENOENT: no such file or directory, open 'x'` | Relative paths resolve against `process.cwd()`, not the file. | `path.join(import.meta.dirname, "x")` or `new URL("./x", import.meta.url)`. |
+| `Uncaught DOMException: Failed to execute 'x' on 'Y'`; `QuotaExceededError`; `SecurityError` | A browser API rejected the call: storage full, a blocked origin, or an invalid argument. | Read `err.name` and `err.message`. Wrap `localStorage` use in `try`/`catch`. |

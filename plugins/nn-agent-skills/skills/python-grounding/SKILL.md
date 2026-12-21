@@ -23,7 +23,7 @@ target interpreter. Read the reference that matches your question:
 | Standard-library function names and signatures; what does **not** exist | `references/stdlib.md` |
 | ruff, black, mypy, pyright, pyrefly — config, diagnostics, common fixes | `references/toolchain.md` |
 | What changed in 3.9, 3.10, 3.11, 3.12, 3.13; migration rules | `references/versions.md` |
-| Why did this fail? (TypeError, AttributeError, ImportError, KeyError, async pitfalls) | `references/errors.md` |
+| Why did this fail? (look up an exception message, such as `TypeError`, `UnboundLocalError`, `ModuleNotFoundError`, an un-awaited coroutine) | `references/errors.md` |
 | Footguns: mutable defaults, late binding, `is` vs `==`, class vs instance vars | `references/sharp-edges.md` |
 | pip, uv, venv, pyproject.toml, requirements.txt, editable installs | `references/packages.md` |
 

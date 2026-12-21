@@ -27,6 +27,7 @@ in specific, known places. Read the reference that matches your question:
 | Footguns: `any` vs `unknown`, excess-property checks, enum quirks, `as`/`as const`, `{}` and `object`, array covariance, `this` typing, `NaN` | `references/sharp-edges.md` |
 | What changed across 5.x, 6.0, the 7.0 native port, and the 7.1 beta; removed options; migration | `references/versions.md` |
 | tsc, the Go-native `tsgo`, key `tsconfig` options, `typescript-eslint`, project references | `references/toolchain.md` |
+| Why did this fail? (a `TSxxxx` code or message, such as `TS2322`, `TS2339`, `TS2307`, a run-time `Cannot read properties`) | `references/errors.md` |
 
 ## Grounding the Active Version
 
