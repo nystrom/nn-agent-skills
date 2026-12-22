@@ -100,11 +100,13 @@ Read that file. It is the whole review:
 
 - `overview.what` / `overview.verdict` and `structural[]` → the Overview tab;
 - `summary` — the counts and the `routine` bookkeeping list → the folded list;
-- `changes[]` — the queue in order, each with its `diff`, `briefing`, `context`,
+- `changes[]` — the queue, riskiest first, each with its `diff`, `briefing`, `context`,
   and `comments` → one section each in the Changes tab.
 
 The queue is fixed. Every entry gets its own section, including the ones with an
-empty `comments` list. Do not add, drop, or reorder.
+empty `comments` list. Do not add, drop, or reorder:
+readers give the most attention to what comes first, and
+`run-review-lenses` has already put the riskiest change there.
 
 ### 2. Draw what the diff cannot say
 

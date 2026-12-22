@@ -23,7 +23,8 @@ One or two lines: how many semantic changes are queued (`M changes to walk`) and
 the one-line bookkeeping summary of what's being skipped. This is the only place
 the bookkeeping summary is stated; never repeat it later. The queue is every
 semantic change, so `M` is the number of turns coming — not a shortlist of the
-problematic ones.
+problematic ones. Say that the walk goes riskiest first, so the reviewer knows
+what stopping early leaves out.
 
 ### 3. High-level verdict
 Take a position on the change *as a whole* — a justification if it earns its

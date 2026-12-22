@@ -1,5 +1,5 @@
 ---
-name: "bad-situation-design"
+name: bad-situation-design
 description: "Design an app, feature or UI by first interviewing the user until the bad situation is precise, then propose solutions and screens from it. Use when starting or reshaping app or UI design."
 ---
 

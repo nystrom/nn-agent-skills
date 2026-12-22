@@ -100,12 +100,13 @@ to every installed review lens, and writes `review.json`.
 Read that file. It gives you everything the session needs:
 
 - `overview.what` / `overview.verdict` and `structural[]` → step 2;
-- `changes[]` — the queue, in order, each with its `diff`, `briefing`, `context`,
+- `changes[]` — the queue, riskiest first, each with its `diff`, `briefing`, `context`,
   and `comments` (the merged findings) → step 3;
 - `summary.routine` — the bookkeeping list you mention once.
 
 `M` is `len(changes)`. Every one of them gets a turn. The queue is fixed — do not
-add to it, drop from it, or reorder it.
+add to it, drop from it, or reorder it. Reviewers tire, so `run-review-lenses` puts
+the riskiest change first.
 
 ### 2. Open with a whole-PR overview and verdict
 

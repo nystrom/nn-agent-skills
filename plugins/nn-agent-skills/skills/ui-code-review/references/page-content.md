@@ -24,7 +24,8 @@ One line: how many semantic changes are in the review and the one-line summary o
 what was skipped as bookkeeping. The skipped list itself goes in
 `summary.routine`, where the tab renders it folded. The review holds every
 semantic change, so the count is the whole diff, not a shortlist of the
-problematic ones.
+problematic ones. Say that the changes are ordered riskiest first, so a reader who
+stops early has seen the changes that matter most.
 
 ### Verdict
 Take a position on the change *as a whole* — a justification if it earns its

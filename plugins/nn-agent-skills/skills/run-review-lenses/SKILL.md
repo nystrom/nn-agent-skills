@@ -114,7 +114,8 @@ cluster under review). There is no bookkeeping collapse from a diff; skip
 generated/vendor trees in `summary.routine` when you deliberately exclude them.
 Say what you covered and what you left out.
 
-**The queue is final here.** Later steps only attach findings.
+**The queue's contents are final here.** Later steps attach findings and set the
+order. They never add or drop an item.
 
 ### 4. For each queue item, gather context
 
@@ -150,6 +151,11 @@ over the whole surface** — not per queue item.
    working-tree flag) into each prompt so lenses do not re-widen or re-narrow.
 4. Merge, de-duplicate, rank by severity. Route onto queue items or
    `structural[]`.
+
+5. Order `changes[]` riskiest first, per the ordering rules in
+   `references/review-json.md`. Reviewers give less attention to what they see
+   later ([study](https://arxiv.org/abs/2208.04259)), so diff order and
+   alphabetical order put the risk in the wrong place.
 
 Skip a lens that genuinely has no context and say so. A queue item with no
 findings gets `comments: []`.
