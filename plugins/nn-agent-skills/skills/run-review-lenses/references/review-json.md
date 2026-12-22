@@ -61,7 +61,7 @@ doesn't own.
     ]
   },
 
-  "changes": [                    // the queue, in review order
+  "changes": [                    // the queue, riskiest first (see field notes)
     {
       "id": "c1",                 // short, stable, unique. Anchors use it.
       "file": "auth/token.py",    // primary path
@@ -114,6 +114,18 @@ doesn't own.
   lines can't be anchored by `line`; use `symbol` or reference them in the body.
 - **`source`** on every finding is the lens that produced it. It is provenance,
   and it never splits the list — the findings stay merged and ranked by severity.
+- **`changes`** are ordered riskiest first. Consumers present them in this order.
+  Compare two changes by the first rule that separates them:
+  1. The more severe worst finding, blocker → nit. `question`, `praise` and no
+     finding rank below `nit`.
+  2. The greater harm if the change is wrong and nobody notices: data loss,
+     security, public contracts, migrations and concurrency before local logic,
+     and logic before tests, configuration and docs.
+  3. The weaker test coverage, from `briefing.tested`.
+  4. The definition before the code that uses it.
+
+  A change keeps its `id` when it moves, so ids need not be in sequence. When a
+  change needs one that comes later, name that change in its `briefing.what`.
 - **`comments`** are ordered by severity (blocker → praise).
 - **`evidence`** is optional: how the finding was established. It starts with
   `Verified:` (a probe reproduced it — give the input and the base-vs-head
