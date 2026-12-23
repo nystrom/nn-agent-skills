@@ -149,6 +149,7 @@ over the whole surface** — not per queue item.
 3. Spawn one unnamed `general-purpose` subagent per remaining lens on
    `model: "sonnet"`. Pass the **resolved scope** (mode, base/range, paths,
    working-tree flag) into each prompt so lenses do not re-widen or re-narrow.
+   Launch one lens first and the rest 10 seconds later, for the prompt cache.
 4. Merge, de-duplicate, rank by severity. Route onto queue items or
    `structural[]`.
 
