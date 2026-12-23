@@ -132,9 +132,22 @@ apply in a plain repo.
 
 ## Spawning
 
-Send **one message with all applicable `Agent` calls** so they run in parallel.
-Use the `general-purpose` subagent type and pass `model: "sonnet"` on every
-call, so lens work runs on Sonnet regardless of the model driving the review.
+Spawn in two waves so the lenses share the prompt cache:
+
+1. One `Agent` call, for any one lens, alone in its message.
+2. `sleep 10` in Bash.
+3. **One message with all the other `Agent` calls** so they run in parallel.
+
+A cache entry is readable only after the request that writes it starts to
+respond, so lenses launched together each write the whole prefix. Siblings can
+share the system prompt and tool definitions, which are identical only for the
+same subagent type, model and effort. Use the `general-purpose` type, pass
+`model: "sonnet"`, and set no per-call effort on every call. Sonnet also keeps
+lens cost independent of the model driving the review.
+
+The rest of each request is not shared: Claude Code puts per-agent text ahead
+of the prompt. Do not reorder or unify lens prompts to gain cache hits, and do
+not paste the diff into them.
 
 **Spawn them unnamed.** A named agent becomes a background teammate whose report
 does not come back to the review, and the fan-out then completes with no findings
