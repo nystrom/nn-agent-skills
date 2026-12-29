@@ -38,15 +38,16 @@ end
 
 ## Soft Scope: Script vs REPL
 
-In scripts and modules, a `for`, `while`, or `try` block does **not** inherit the outer local scope. Assignment to an outer variable requires `global`.
+In scripts and modules, assignment inside a `for`, `while`, or `try` block does **not** update a global of the same name. It creates a new local; updating the global requires `global`.
 
 ```julia
 # script.jl
 s = 0
 for i in 1:10
-    s += i   # WARNING: in 1.6+ this works with a warning; in older Julia it silently created a new local
+    s += i   # ERROR: UndefVarError: `s` not defined in local scope
 end
-# In Julia 1.6+: works but prints a warning about soft scope
+# Julia prints a soft-scope warning, treats `s` as a new local, and throws
+# because the local is read before it is assigned.
 # Correct: use global or put in a function
 ```
 
@@ -237,29 +238,34 @@ By convention, mutating functions end in `!`. Non-mutating versions return a new
 
 ---
 
-## Closure Late Binding in Loops
+## Closures in Loops
 
-Same as Python: closures capture variables by reference.
+Unlike Python, a `for` loop makes a new binding of the loop variable for each iteration, so each closure captures its own `i`:
 
 ```julia
 funcs = Function[]
 for i in 1:3
     push!(funcs, () -> i)
 end
-funcs[1]()   # 3, not 1
-```
-
-Fix with `let`:
-
-```julia
-funcs = Function[]
-for i in 1:3
-    let i = i
-        push!(funcs, () -> i)
-    end
-end
 funcs[1]()   # 1
 ```
+
+Closures capture variables, not values, so a variable declared **outside** the loop is shared:
+
+```julia
+function counters()
+    funcs = Function[]
+    j = 1
+    while j <= 3
+        push!(funcs, () -> j)
+        j += 1
+    end
+    return funcs
+end
+counters()[1]()   # 4, not 1
+```
+
+Fix with `let j = j ... end` around the `push!`.
 
 ---
 

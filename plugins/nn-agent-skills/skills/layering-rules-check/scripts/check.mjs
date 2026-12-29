@@ -9,9 +9,8 @@
 import { execFileSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, relative, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
 import { extractEdges } from "./edges.mjs";
-import { assertOutsideRepo, assertScannable, die, findRoot, matcher, toPosix, walk } from "./lib.mjs";
+import { assertOutsideRepo, assertScannable, die, findRoot, isMain, matcher, toPosix, walk } from "./lib.mjs";
 
 const USAGE = `usage: check.mjs --rules <file> [--edges <file>] [--root <dir>] [--scope <path>]...
                 [--diff <base> [--working-tree] | --changed-file <file>]
@@ -566,4 +565,4 @@ function main() {
   }
 }
 
-process.argv[1] === fileURLToPath(import.meta.url) && main();
+isMain(import.meta.url) && main();

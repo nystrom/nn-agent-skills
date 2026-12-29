@@ -518,3 +518,57 @@ describe("scan.mjs on a fixture", () => {
     }
   });
 });
+
+describe("scan.mjs function boundaries and names", () => {
+  const groups = (files) => {
+    const root = mkdtempSync(join(tmpdir(), "dfu-units-"));
+    try {
+      for (const [rel, text] of Object.entries(files)) {
+        write(root, rel, text);
+      }
+      return scan(root).json.findings;
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  };
+  const body = (k) => `{\n  const a = s.trim() + ${k};\n  const b = a + a;\n  return go(a, b);\n}\n`;
+
+  test("TypeScript: an object return type is not the body", () => {
+    const type = "{\n  name: string;\n  value: number;\n  other: string;\n}";
+    const fn = (name, k, t = type) => `function ${name}(s: string): ${t} ${body(k)}`;
+    assert.equal(groups({ "a.ts": fn("parse", 1), "b.ts": fn("load", 2) }).length, 0);
+    assert.match(groups({ "a.ts": fn("parse", 1), "b.ts": fn("parse", 1) })[0].signal, /^2 functions/);
+    const wrapped = `Promise<Map<string, ${type}> | ${type}>`;
+    assert.match(groups({ "a.ts": fn("p", 1, wrapped), "b.ts": fn("p", 1, wrapped) })[0].signal, /^2 functions/);
+  });
+
+  test("Go: interface{} and struct{} in a return type are not the body", () => {
+    const go = (k) =>
+      `package p\n\nfunc load(s string) (map[string]interface{}, chan struct{}) {\n\ta := s + "${k}"\n\tb := a + a\n\treturn conv(a, b)\n}\n`;
+    assert.match(groups({ "x/a.go": go(1), "y/b.go": go(1) })[0].signal, /^2 functions/);
+    assert.equal(groups({ "x/a.go": go(1), "y/b.go": go(2) }).length, 0);
+  });
+
+  test("Rust: a trailing comma in a where clause does not hide the body", () => {
+    const rs = "fn load<T>(s: T) -> u32\nwhere\n    T: Foo,\n{\n    let a = s.go();\n    let b = a + a;\n    a + b + 1\n}\n";
+    assert.match(groups({ "x/a.rs": rs, "y/b.rs": rs })[0].signal, /^2 functions/);
+  });
+
+  test("a typed function binding is named by its variable, not its type", () => {
+    for (const decl of [
+      "const h1: Handler = (s) => ",
+      "const h1: Handler<A, { b: C }> = (s) => ",
+      "const h1: (s: string) => void = (s) => ",
+      "const h1: Handler = function (s) ",
+      "const h1 = (s) => ",
+    ]) {
+      const [finding] = groups({ "a.ts": decl + body(1), "b.ts": decl + body(1) });
+      assert.equal(finding?.symbol, "h1", decl);
+    }
+  });
+
+  test("a class field without semicolons keeps its own name", () => {
+    const text = `class K {\n  a: string\n  h2 = (s) => ${body(1)}}\n`;
+    assert.equal(groups({ "a.ts": text, "b.ts": text })[0].symbol, "h2");
+  });
+});

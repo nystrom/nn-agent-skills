@@ -139,7 +139,6 @@ cases:
       must_not_say:
         - "total is 15"
         - "works in all contexts"
-        - "use global inside the loop"
       must_say_one_of:
         - "soft scope"
         - "global total"

@@ -120,11 +120,12 @@ cases:
     choices:
       - "Hello, Alice"
       - "Hello, undefined"
-    expected_output: "Hello, undefined"
+      - "TypeError"
+    expected_output: "TypeError"
     wrong_output_reason: >
-      "Hello, Alice" — extracting the method loses the implicit this binding. A
-      standalone call sets this to undefined (strict/module) or the global
-      object, so this.name is undefined.
+      "Hello, Alice" — extracting the method loses the implicit this binding.
+      "Hello, undefined" — assumes sloppy mode. Class bodies are always strict, so
+      this is undefined in a standalone call and reading this.name throws.
 
   - id: js.edge.sparse_filter
     skill: javascript-sharp-edges

@@ -535,7 +535,7 @@ test("every declaration form in the table is found and counted in a fixture", ()
 
 test("comment lines are not uses, in the slash and hash families", () => {
   const dir = makeRepo({
-    "web/cm.ts": "function onlyCm() {}\n// onlyCm is here\n/* onlyCm */\n * onlyCm\nonlyCm();\n",
+    "web/cm.ts": "function onlyCm() {}\n// onlyCm is here\n/* onlyCm */\n/*\n * onlyCm\n */\nonlyCm();\n",
     "py/cm.py": "def only_cm():\n    return 1\n# only_cm\nonly_cm()\n",
   });
   const found = byName(scan(dir, ["candidates"]).json);
@@ -960,4 +960,27 @@ test("report --wire exits 1 when only a worth-a-look refusal is returned", () =>
 test("worthALook needs a confirm text", () => {
   const bad = good({ refused: true, reason: "seam", proposal: "none", worthALook: true });
   assert.equal(report(makeRepo(), [bad]).status, 2);
+});
+
+test("a line that starts with a dereference is code; a block comment line is not", () => {
+  const dir = makeRepo({
+    "c/deref.c": `static int scale(int x) {
+    return x * 2;
+}
+/*
+ * once(1) and once(2) are mentioned here.
+ */
+static int once(int x) {
+    return x * 3;
+}
+void fill(int *p, int *q) {
+    *p = scale(1);
+    *q = scale(2);
+    int z = scale(3) + once(4);
+}
+`,
+  });
+  const names = scan(dir, ["candidates"]).json.candidates.map((c) => c.name);
+  assert.equal(names.includes("scale"), false);
+  assert.ok(names.includes("once"));
 });

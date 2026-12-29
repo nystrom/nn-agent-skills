@@ -781,6 +781,39 @@ function skipGenerics(code, match, j, lang) {
   return j;
 }
 
+/**
+ * The name bound by the `=` at `eq`, or -1. With a type annotation
+ * (`const h: Handler = `) the token before `=` is the type, so the walk goes
+ * back to the `:` and takes the name before it.
+ */
+function assignedName(code, match, eq) {
+  let angle = 0;
+  for (let k = eq - 1; k >= 0 && k > eq - 80; k -= 1) {
+    const tok = code[k];
+    if (tok.k === "op") {
+      if (CLOSE_SET.has(tok.t)) {
+        k = match[k];
+      } else if (tok.t === ">") {
+        angle += 1;
+      } else if (tok.t === "<") {
+        angle -= 1;
+      } else if (tok.t === ":" && angle === 0) {
+        const name = isOp(code[k - 1], "?") || isOp(code[k - 1], "!") ? k - 2 : k - 1;
+        return isId(code[name]) ? name : -1;
+      } else if (OPEN_FOR[tok.t] !== undefined || [";", "="].includes(tok.t) || (tok.t === "," && angle === 0)) {
+        break;
+      }
+    } else if (tok.first || ["const", "let", "var"].includes(tok.t)) {
+      break;
+    }
+  }
+  return isId(code[eq - 1]) ? eq - 1 : -1;
+}
+
+/** Tokens before a `{` that opens a type: TypeScript `): { a: string } {`, Go `interface{}`. */
+const TYPE_BRACE_OPS = new Set([":", "|", "&", "<", ",", "(", "["]);
+const TYPE_BRACE_WORDS = new Set(["interface", "struct"]);
+
 /** Brace-family boundaries: function keyword, method-shaped, and arrow forms. */
 function braceUnits(code, match, lang) {
   const units = [];
@@ -800,12 +833,20 @@ function braceUnits(code, match, lang) {
   };
 
   const findOpenAfterParams = (from, allowParens) => {
-    for (let k = from; k < code.length && k < from + 80; k += 1) {
+    for (let k = from, steps = 0; k < code.length && steps < 80; k += 1, steps += 1) {
       const tok = code[k];
       if (tok.k !== "op") {
         continue;
       }
       if (tok.t === "{") {
+        const before = code[k - 1];
+        const opensType = before.k === "op"
+          ? lang.arrows && TYPE_BRACE_OPS.has(before.t)
+          : lang.receiver && TYPE_BRACE_WORDS.has(before.t);
+        if (opensType) {
+          k = match[k];
+          continue;
+        }
         return k;
       }
       if (tok.t === ";" || tok.t === "}" || tok.t === "=" || tok.t === "=>") {
@@ -834,7 +875,7 @@ function braceUnits(code, match, lang) {
             break;
           }
           if (isOp(t, "=")) {
-            name = isId(code[k - 1]) ? k - 1 : -1;
+            name = assignedName(code, match, k);
             break;
           }
         }
@@ -853,10 +894,9 @@ function braceUnits(code, match, lang) {
       } else if (
         lang.arrows &&
         isOp(code[j], "(") &&
-        isOp(code[i - 1], "=") &&
-        isId(code[i - 2])
+        isOp(code[i - 1], "=")
       ) {
-        name = i - 2;
+        name = assignedName(code, match, i - 1);
       }
       if (name === -1) {
         continue;

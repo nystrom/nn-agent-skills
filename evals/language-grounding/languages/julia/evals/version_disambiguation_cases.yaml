@@ -53,7 +53,7 @@ cases:
         - "introduced in Julia 1.11"
         - "not available in 1.10"
 
-  - id: jl.version.memory_require_110
+  - id: jl.version.memory_require_111
     skill: julia/versions
     topic: memory_type
     prompt: >
@@ -63,7 +63,7 @@ cases:
         - "always available"
         - "available in 1.9"
       must_say_one_of:
-        - "introduced in Julia 1.10"
+        - "introduced in Julia 1.11"
         - "not available in 1.9"
 
   - id: jl.version.cartesianindex_broadcast_require_19

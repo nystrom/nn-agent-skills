@@ -173,7 +173,7 @@ version = "1.2.3"
 julia = "1.9"          # minimum Julia version
 DataFrames = "1"       # >= 1.0.0, < 2.0.0 (caret semantics)
 CSV = "0.10"           # >= 0.10.0, < 0.11.0
-JSON3 = "1.9, 1.10"   # >= 1.9.0, < 1.10.0 OR >= 1.10.0, < 1.11.0 (comma = OR)
+JSON3 = "1.9, 1.10"   # >= 1.9.0, < 2.0.0 (comma = OR; "1.9" alone means the same)
 
 [extras]
 # Test-only dependencies (not in [deps])
@@ -189,12 +189,14 @@ test = ["Test"]
 | Entry | Meaning |
 |-------|---------|
 | `"1"` | `≥ 1.0.0, < 2.0.0` |
-| `"1.6"` | `≥ 1.6.0, < 1.7.0` |
-| `"1.6.1"` | `≥ 1.6.1, < 1.6.2` |
+| `"1.6"` | `≥ 1.6.0, < 2.0.0` |
+| `"1.6.1"` | `≥ 1.6.1, < 2.0.0` |
 | `"0.10"` | `≥ 0.10.0, < 0.11.0` |
-| `"0.10.1"` | `≥ 0.10.1, < 0.10.2` |
+| `"0.10.1"` | `≥ 0.10.1, < 0.11.0` |
 | `"1, 2"` | `(≥ 1.0.0, < 2.0.0) OR (≥ 2.0.0, < 3.0.0)` |
-| `"~1.6"` | `≥ 1.6.0, < 1.7.0` (tilde, same as "1.6") |
+| `"~1.6"` | `≥ 1.6.0, < 1.7.0` |
+
+A plain entry is a caret range: it allows every release up to the next breaking one. Only `~` limits an entry to one minor version.
 
 **Always add compat entries for all dependencies.** Without them, `Pkg.add` on a new machine may pick up an incompatible version. Use `Pkg.compat` (or `] compat`) to set them interactively with the correct current versions pre-filled.
 

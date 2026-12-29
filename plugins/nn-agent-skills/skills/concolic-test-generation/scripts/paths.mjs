@@ -11,9 +11,19 @@
 // Exhaustive path coverage is infinite once loops are involved, so exploration
 // is bounded by depth and by how many times one branch may repeat in a prefix.
 
-/** A decision is `[branchId, arm]`. This is its wire form. */
-function decisionKey([branchId, arm]) {
-  return `${branchId}:${arm}`;
+/**
+ * A decision is `[branchId, arm]`. The last entry of a target prefix can be
+ * `[branchId, arm, false]`: the path does anything there except take that arm.
+ * This is the wire form of both.
+ */
+function decisionKey([branchId, arm, taken = true]) {
+  return `${branchId}:${taken ? "" : "!"}${arm}`;
+}
+
+/** Whether a recorded decision (undefined past the end) is what a prefix wants. */
+function satisfies(decision, [branchId, arm, taken = true]) {
+  const same = decision?.[0] === branchId && decision[1] === arm;
+  return same === taken;
 }
 
 function pathKey(decisions) {
@@ -21,24 +31,41 @@ function pathKey(decisions) {
 }
 
 export function hasPrefix(decisions, prefix) {
-  if (decisions.length < prefix.length) return false;
-  return prefix.every(
-    (d, i) => decisions[i][0] === d[0] && decisions[i][1] === d[1]
-  );
+  return prefix.every((wanted, i) => satisfies(decisions[i], wanted));
 }
 
-/** How many leading decisions two paths share. Used to pick the nearest seed. */
-export function commonPrefixLength(a, b) {
+/** How many leading entries of `prefix` a path follows. Picks the nearest seed. */
+export function commonPrefixLength(decisions, prefix) {
   let n = 0;
   while (
-    n < a.length &&
-    n < b.length &&
-    a[n][0] === b[n][0] &&
-    a[n][1] === b[n][1]
+    n < decisions.length &&
+    n < prefix.length &&
+    satisfies(decisions[n], prefix[n])
   ) {
     n++;
   }
   return n;
+}
+
+/**
+ * The one flip at operand `arm` of a short-circuit expression.
+ *
+ * Istanbul records an operand when it is evaluated, always left to right, so
+ * operands are not alternatives: the choice after operand `arm` is whether
+ * operand `arm + 1` is evaluated. Decisions recorded inside operand `arm` sit
+ * between the two.
+ *
+ * shortcut: when `arm + 1` was skipped, the target puts it straight after
+ * `arm`, which no input reaches if operand `arm` itself branches in the same
+ * module; upgrade when a tracer records where an operand ends.
+ */
+function operandFlip(trace, k) {
+  const [branchId, arm] = trace[k];
+  const next = arm + 1;
+  const after = trace.findIndex((d, i) => i > k && d[0] === branchId);
+  return after !== -1 && trace[after][1] === next
+    ? [...trace.slice(0, after), [branchId, next, false]]
+    : [...trace.slice(0, k + 1), [branchId, next]];
 }
 
 /**
@@ -58,8 +85,28 @@ function divergences(trace, branchMap, { maxDepth, maxVisits }) {
     if (meta === undefined) continue;
 
     const prefix = trace.slice(0, k);
-    const visits = prefix.filter((d) => d[0] === branchId).length;
+    // One evaluation of a short-circuit expression records several operands.
+    const isOperand = meta.type === "binary-expr";
+    const visits = prefix.filter(
+      (d) => d[0] === branchId && (!isOperand || d[1] === arm)
+    ).length;
     if (visits >= maxVisits) continue;
+
+    if (isOperand) {
+      const target = operandFlip(trace, k);
+      if (arm + 1 < meta.locations.length && target.length <= maxDepth) {
+        out.push({
+          prefix: target,
+          branchId,
+          arm: arm + 1,
+          depth: target.length - 1,
+          loc: meta.loc,
+          armLoc: meta.locations[arm + 1],
+          type: meta.type,
+        });
+      }
+      continue;
+    }
 
     for (let alt = 0; alt < meta.locations.length; alt++) {
       if (alt === arm) continue;
