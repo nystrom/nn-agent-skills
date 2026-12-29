@@ -142,27 +142,17 @@ add5 = make_adder(5)
 add5(3)   # 8
 ```
 
-Because closures capture by reference, the late-binding problem applies:
+A `for` loop makes a new binding for each iteration, so closures created in it do not share the loop variable:
 
 ```julia
 funcs = Function[]
 for i in 1:3
-    push!(funcs, () -> i)   # all capture the same i variable
-end
-funcs[1]()  # 3 (value after loop), not 1
-```
-
-Fix with `let`:
-
-```julia
-funcs = Function[]
-for i in 1:3
-    let i = i
-        push!(funcs, () -> i)
-    end
+    push!(funcs, () -> i)   # each closure captures its own i
 end
 funcs[1]()  # 1
 ```
+
+A variable declared outside the loop is shared; see "Closures in Loops" in `sharp-edges.md`.
 
 ---
 

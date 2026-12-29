@@ -24,7 +24,7 @@ cases:
         - "always prints 0"
       must_say_one_of:
         - "depends on whether this runs in a script or the REPL"
-        - "REPL: 15; script: 0 (soft scope requires global s)"
+        - "REPL: 15; script: UndefVarError (soft scope requires global s)"
         - "soft scope behavior differs between interactive and non-interactive contexts"
 
   - id: jl.abstain.ambiguity_reachable

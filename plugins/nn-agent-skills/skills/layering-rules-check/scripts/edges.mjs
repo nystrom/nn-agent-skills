@@ -15,8 +15,7 @@
 
 import { writeFileSync } from "node:fs";
 import { basename, dirname, posix, resolve as resolvePath } from "node:path";
-import { fileURLToPath } from "node:url";
-import { assertOutsideRepo, assertScannable, die, findRoot, lineOf, readText, walk } from "./lib.mjs";
+import { assertOutsideRepo, assertScannable, die, findRoot, isMain, lineOf, readText, walk } from "./lib.mjs";
 
 const USAGE = `usage: edges.mjs [--root <dir>] [--out <file>]
 
@@ -190,6 +189,10 @@ function resolver(root, files, skipped) {
       }
     }
   };
+  // The directory that holds a Rust file's child modules. Crate roots and
+  // `mod.rs` keep them alongside; `a.rs` keeps them in `a/`.
+  const rustModuleDir = (file) =>
+    /(^|\/)(?:mod|lib|main|build|src\/bin\/[^/]+)\.rs$/.test(file) ? dirname(file) : file.slice(0, -".rs".length);
   const tsRelative = (file, spec) => {
     const base = posix.join(dirname(file), spec);
     const stem = base.replace(/\.(?:[cm]?js|jsx)$/, "");
@@ -264,14 +267,18 @@ function resolver(root, files, skipped) {
         let segments;
         let dir;
         if (spec.startsWith("mod::")) {
-          dir = dirname(file);
+          dir = rustModuleDir(file);
           segments = [spec.slice(5)];
         } else if (spec.startsWith("crate::")) {
           dir = crate;
           segments = spec.slice(7).split("::");
         } else if (spec.startsWith("super::")) {
-          dir = dirname(dirname(file));
+          dir = dirname(rustModuleDir(file));
           segments = spec.slice(7).split("::");
+          while (segments[0] === "super") {
+            dir = dirname(dir);
+            segments.shift();
+          }
         } else {
           return undefined;
         }
@@ -381,4 +388,4 @@ function main() {
   }
 }
 
-process.argv[1] === fileURLToPath(import.meta.url) && main();
+isMain(import.meta.url) && main();

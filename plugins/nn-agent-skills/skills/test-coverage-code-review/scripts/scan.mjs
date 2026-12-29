@@ -332,14 +332,25 @@ function extent(lines, start, mode) {
       }
     }
     let end = sig;
+    // A line that begins inside a bracket or a triple-quoted string has no
+    // indentation meaning, so it cannot end the block.
+    let brackets = 0;
+    let quote = null;
     for (let k = sig + 1; k <= last; k += 1) {
       if (lines[k].trim() === "") {
         continue;
       }
-      if (indent(lines[k]) <= base) {
+      if (brackets === 0 && quote === null && indent(lines[k]) <= base) {
         break;
       }
       end = k;
+      for (const [t] of lines[k].matchAll(/"""|'''|[([{}\])]/g)) {
+        if (t.length === 3) {
+          quote = quote === null ? t : quote === t ? null : quote;
+        } else if (quote === null) {
+          brackets = Math.max(0, brackets + ("([{".includes(t) ? 1 : -1));
+        }
+      }
     }
     return { end, closed: true };
   }
@@ -679,8 +690,13 @@ function scanFile(rel, text, lang, exempt) {
       return;
     }
     const attrs = [];
-    for (let k = i - 1; k >= 0 && /^(?:@|#\[)/.test(mlines[k].trim()); k -= 1) {
-      attrs.unshift(mlines[k]);
+    for (let k = i - 1; k >= 0; k -= 1) {
+      const from = attributeStart(mlines, k);
+      if (!/^(?:@|#\[)/.test(mlines[from].trim())) {
+        break;
+      }
+      attrs.unshift(...mlines.slice(from, k + 1));
+      k = from;
     }
     const attrText = `${attrs.join("\n")}\n${mline}`;
     if (lang.needAttrRe !== null && !lang.needAttrRe.test(attrText)) {
@@ -805,6 +821,26 @@ function scanFile(rel, text, lang, exempt) {
   return { findings, refusals, warnings, cases: cases.length };
 }
 
+/**
+ * The first line of the attribute that ends on line `end`. An attribute that
+ * spans lines ends in `)` or `]`; a line that ends in `}` closes a body.
+ */
+function attributeStart(lines, end) {
+  if (!/[)\]]$/.test(lines[end].trim())) {
+    return end;
+  }
+  let open = 0;
+  for (let k = end; k >= 0; k -= 1) {
+    for (const c of lines[k]) {
+      open += ")]}".includes(c) ? 1 : "([{".includes(c) ? -1 : 0;
+    }
+    if (open <= 0) {
+      return k;
+    }
+  }
+  return end;
+}
+
 /** The proposed change: what to change, where, and the check that verifies it. */
 function withProposal({ proposal, ...f }) {
   return {
@@ -816,23 +852,24 @@ function withProposal({ proposal, ...f }) {
   };
 }
 
-/** Paths the change touches, relative to the repo root. */
+/** Paths the change touches, relative to `root`. */
 function changedPaths(root, base, workingTree) {
   const git = (args) =>
-    execFileSync("git", args, { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] })
-      .split("\n")
-      .filter((line) => line !== "");
+    execFileSync("git", args, { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+  // -z gives unquoted paths.
+  const paths = (args) => git(args).split("\0").filter((path) => path !== "");
+  const diff = ["diff", "--name-only", "--relative", "-z"];
   try {
     if (!workingTree) {
-      return git(["diff", "--name-only", `${base}...HEAD`]);
+      return paths([...diff, `${base}...HEAD`]);
     }
     // The net change from the merge base to the working tree. A committed
     // change that an uncommitted edit reverses is not in it.
-    const mergeBase = git(["merge-base", base, "HEAD"])[0];
+    const mergeBase = git(["merge-base", base, "HEAD"]).trim();
     return [
       ...new Set([
-        ...git(["diff", "--name-only", mergeBase]),
-        ...git(["ls-files", "--others", "--exclude-standard"]),
+        ...paths([...diff, mergeBase]),
+        ...paths(["ls-files", "--others", "--exclude-standard", "-z"]),
       ]),
     ];
   } catch (error) {

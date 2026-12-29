@@ -388,14 +388,14 @@ const math = require("./math");
 
 **Key CJS semantics:**
 - `require()` is synchronous — modules are loaded and executed inline
-- `module.exports` is a plain object; mutations after export are not visible to importers who already required it
+- `require()` returns the `module.exports` object itself, so later mutations of it are visible to every importer. Not visible: values already destructured from it, and a later reassignment of `module.exports`
 - Modules are cached after first `require()` — subsequent calls return the cached export
 - `require()` can appear anywhere, including inside functions and conditionals
 
 ### Interop rules
 
 - ESM can import CJS (`import cjsModule from "./cjs.cjs"` imports `module.exports` as the default)
-- CJS cannot `require()` an ESM module (throws `ERR_REQUIRE_ESM`). Use dynamic `import()` instead.
+- CJS can `require()` an ESM module on Node 20.19+ and 22.12+; it returns the namespace object, and throws `ERR_REQUIRE_ASYNC_MODULE` if the module graph uses top-level `await`. Older versions throw `ERR_REQUIRE_ESM`. Dynamic `import()` works on all versions.
 - Named exports from CJS require Node.js to statically analyze the module; not always reliable.
 
 ---

@@ -69,7 +69,7 @@ String(-0)        // "0" — hides the sign
 1 / 0             // Infinity
 ```
 
-**When it appears:** dividing a negative number by zero, or multiplying zero by a negative number.
+**When it appears:** dividing zero by a negative number (`0 / -5`), multiplying zero by a negative number, or rounding a small negative number (`Math.round(-0.4)`). Dividing a negative number by zero gives `-Infinity`.
 
 ---
 
@@ -153,7 +153,7 @@ const g = new Greeter();
 g.greet();           // "Hello, Alice" — method call, this is g
 
 const fn = g.greet;
-fn();                // "Hello, undefined" — standalone call, this is global/undefined
+fn();                // TypeError — class bodies are strict, so this is undefined
 
 // Fix 1: bind
 const bound = g.greet.bind(g);

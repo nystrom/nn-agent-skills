@@ -11,7 +11,8 @@ facts that do. Fill in the same columns for a language not listed here.
   TypeScript and JavaScript relative imports, `require`, dynamic `import()`, and
   `export ... from`; Python `import`, `from a.b import c`, `from . import b`,
   and relative `from .x import y`; Go single and grouped imports with a
-  `go.mod` prefix; Rust `use crate::`, `pub use`, and `mod x;`; Java `import` and
+  `go.mod` prefix; Rust `use crate::`,
+  `use super::`, `pub use`, and `mod x;`; Java `import` and
   `import static`, and Kotlin `import`; C quoted and angle includes; Julia
   `include` and `using .M`. Every other form in the table, and larger repos,
   are guidance and not tested.

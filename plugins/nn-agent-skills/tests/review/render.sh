@@ -31,6 +31,12 @@ else
   done
 fi
 
+if command -v node >/dev/null 2>&1; then
+  check "diff parsing, escaping, and line jumps" node "$(dirname "$0")/page_logic.js" "$out"
+else
+  skip "diff parsing, escaping, and line jumps" "needs node"
+fi
+
 # The reviewed diff contains "</script>". If it is baked in unescaped it
 # terminates the state block and the page dies half-parsed.
 state="${page#*const STATE =}"; state="${state%%</script>*}"

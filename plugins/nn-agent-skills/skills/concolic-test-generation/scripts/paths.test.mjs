@@ -226,3 +226,56 @@ test("with nothing shared, the shortest path wins rather than the first", () => 
   assert.equal(near.shared, 0);
   assert.deepEqual(near.trace.decisions, [["1", 1]]);
 });
+
+/** `if (a && b && c)`: istanbul gives the operands one branch, `0`, and the `if` another. */
+const chainMap = {
+  0: {
+    type: "binary-expr",
+    loc: { start: { line: 1, column: 0 } },
+    locations: [{}, {}, {}],
+  },
+  1: branchMap[1],
+};
+
+test("a short-circuit flip is whether the next operand is evaluated", () => {
+  const bFalse = trace([
+    ["0", 0],
+    ["0", 1],
+    ["1", 1],
+  ]);
+  const keys = (traces) => frontier(traces, chainMap, bounds).map((f) => f.key);
+  assert.deepEqual(keys([bFalse]).sort(), ["0:0,0:!1", "0:0,0:1,0:2", "0:0,0:1,1:0"]);
+
+  // The path where `a` is false realizes the first target.
+  const aFalse = trace([
+    ["0", 0],
+    ["1", 1],
+  ]);
+  assert.equal(keys([bFalse, aFalse]).includes("0:0,0:!1"), false);
+});
+
+test("decisions made inside an operand stay between it and the next one", () => {
+  const front = frontier(
+    [
+      trace([
+        ["0", 0],
+        ["1", 0],
+        ["0", 1],
+      ]),
+    ],
+    chainMap,
+    bounds
+  );
+  assert.ok(front.some((f) => f.key === "0:0,1:0,0:!1"));
+});
+
+test("a negated last entry matches any other decision, or the end of the path", () => {
+  const prefix = [
+    ["0", 0],
+    ["0", 1, false],
+  ];
+  assert.equal(hasPrefix([["0", 0]], prefix), true);
+  assert.equal(hasPrefix([["0", 0], ["1", 1]], prefix), true);
+  assert.equal(hasPrefix([["0", 0], ["0", 1]], prefix), false);
+  assert.equal(hasPrefix([], prefix), false);
+});

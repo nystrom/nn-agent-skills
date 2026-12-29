@@ -76,6 +76,39 @@ describe("edges.mjs", () => {
     assert.equal(edgeOf(edges, "src/net/mod.rs", "std::io").to, null);
   });
 
+  it("resolves Rust super and mod from the module directory of the file", () => {
+    const root = makeRepo({
+      "src/lib.rs": "mod a;\n",
+      "src/a.rs": "mod b;\nuse super::c::X;\n",
+      "src/a/b.rs": "use super::c::X;\nuse super::super::c::Y;\n",
+      "src/a/c.rs": "",
+      "src/b.rs": "",
+      "src/c.rs": "",
+      "src/m/mod.rs": "mod n;\nuse super::c::X;\n",
+      "src/m/n.rs": "",
+      "src/bin/tool.rs": "mod util;\n",
+      "src/bin/util.rs": "",
+    });
+    const { edges } = extractEdges(root);
+    const to = (from, specifier) => edgeOf(edges, from, specifier).to;
+    assert.equal(to("src/a.rs", "mod::b"), "src/a/b.rs");
+    assert.equal(to("src/a.rs", "super::c::X"), "src/c.rs");
+    assert.equal(to("src/a/b.rs", "super::c::X"), "src/a/c.rs");
+    assert.equal(to("src/a/b.rs", "super::super::c::Y"), "src/c.rs");
+    assert.equal(to("src/m/mod.rs", "mod::n"), "src/m/n.rs");
+    assert.equal(to("src/m/mod.rs", "super::c::X"), "src/c.rs");
+    assert.equal(to("src/bin/tool.rs", "mod::util"), "src/bin/util.rs");
+  });
+
+  it("runs through a symlinked skill directory", () => {
+    const link = join(makeRepo({}), "scripts");
+    symlinkSync(dirname(EDGES), link);
+    for (const [script, args] of [["edges.mjs", ["--bogus"]], ["check.mjs", []]]) {
+      const r = spawnSync("node", [join(link, script), ...args], { encoding: "utf8" });
+      assert.equal(r.status, 2, script);
+    }
+  });
+
   it("resolves Java and Kotlin imports", () => {
     const root = makeRepo({
       "src/main/java/com/acme/app/App.java":

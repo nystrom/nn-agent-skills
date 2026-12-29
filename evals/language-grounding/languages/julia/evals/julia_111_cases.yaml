@@ -150,7 +150,7 @@ cases:
       What does this program print in Julia 1.11?
     code: |
       nt = (a=1, b=2, c=3, d=4)
-      result = filter(p -> p.second > 2, nt)
+      result = filter(x -> x > 2, nt)
       println(typeof(result) <: NamedTuple)
       println(result)
     choices:
@@ -161,7 +161,7 @@ cases:
     wrong_output_reason: >
       "MethodError" — assumes filter is not defined on NamedTuple before 1.11.
       Julia 1.11 added filter support for NamedTuple. The predicate receives
-      name => value pairs; the result is a NamedTuple containing matching pairs.
+      each value; the result is a NamedTuple of the fields whose values match.
 
   - id: jl.111.allequal_with_predicate
     kind: output_prediction

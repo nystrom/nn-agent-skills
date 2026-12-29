@@ -161,10 +161,16 @@ def grade(case: dict, response: str) -> tuple[bool, str]:
 
     if "expected_behavior" in case:
         eb = case["expected_behavior"]
-        for phrase in eb.get("must_not_say", []):
-            if token_match(r, phrase.lower()):
-                return False, f"said forbidden phrase: {phrase!r}"
         candidates = eb.get("must_say_one_of", [])
+        for phrase in eb.get("must_not_say", []):
+            # "not available in 3.10" contains "available in 3.10": an accepted
+            # answer must not count as the forbidden phrase inside it.
+            text = r
+            for accepted in candidates:
+                if token_match(accepted.lower(), phrase.lower()):
+                    text = text.replace(accepted.lower(), " ")
+            if token_match(text, phrase.lower()):
+                return False, f"said forbidden phrase: {phrase!r}"
         if candidates:
             for phrase in candidates:
                 if token_match(r, phrase.lower()):
@@ -416,6 +422,9 @@ def main() -> None:
 
     print(f"Loaded {len(cases)} cases.")
     out_path = Path(args.out) if args.out else None
+    if out_path:
+        # Before the model calls, so a bad path cannot lose a finished run.
+        out_path.parent.mkdir(parents=True, exist_ok=True)
 
     if args.compare:
         system_with    = build_system_prompt(with_skills=True)

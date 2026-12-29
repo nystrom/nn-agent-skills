@@ -47,8 +47,10 @@ Choose, in order:
 
 An inserted trace call appends `[branchId, arm]` to a per-process list at the
 start of each arm. Use one id per branch and number arms in source order. For
-short-circuit operators (`a && b`), each operand is its own branch; trace it
-without evaluating an operand the original expression would skip. Split the
+short-circuit operators (`a && b`), use one branch of type `binary-expr` with one
+arm per operand, numbered left to right, and record an operand immediately
+before it is evaluated. Do not evaluate an operand the original expression would
+skip. Split the
 list per test with the framework's per-test setup and teardown hooks, and
 append one JSON line per test.
 
@@ -129,19 +131,20 @@ unchanged, then the flipped arm `D`. Decisions after `k` are unconstrained.
 
 ### Short-circuit operators
 
-`if A && B && C` is three branches, one per operand, and they appear in the
-path in evaluation order:
+`if A && B && C` is an `if` branch plus one `binary-expr` branch `b` with three
+arms, one per operand. An arm is recorded when its operand is evaluated, before
+its value is known:
 
-| Path | `A` | `B` | `C` | Overall |
-|---|---|---|---|---|
-| 1 | false | not evaluated | not evaluated | false |
-| 2 | true | false | not evaluated | false |
-| 3 | true | true | false | false |
-| 4 | true | true | true | true |
+| Path | `A` | `B` | `C` | Recorded for `b` | Overall |
+|---|---|---|---|---|---|
+| 1 | false | not evaluated | not evaluated | `b:0` | false |
+| 2 | true | false | not evaluated | `b:0,b:1` | false |
+| 3 | true | true | false | `b:0,b:1,b:2` | false |
+| 4 | true | true | true | `b:0,b:1,b:2` | true |
 
-Each row is a distinct path. A seed on row 2 yields two targets at this
-expression: flip `A` (row 1) and flip `B` (rows 3 and 4 share that prefix; the
-next search step separates them).
+The arm of the `if`, recorded next, separates rows 3 and 4. A seed on row 2
+yields two targets at this expression: `b:0,b:!1`, where `B` is not evaluated
+(row 1), and `b:0,b:1,b:2`, where `C` is (rows 3 and 4 share that prefix).
 
 ### Loops
 

@@ -278,7 +278,7 @@ const sev = n => SEV[(n||"").toLowerCase()] || {label:n||"Note",cls:"sev-low",or
 const SEVCOL = {"sev-blocker":"#8b0000","sev-high":"#cf222e","sev-medium":"#d97706",
   "sev-low":"#6b7280","sev-nit":"#8b8b8b","sev-question":"#2563eb","sev-praise":"#1a7f37"};
 
-function esc(s){return (s==null?"":String(s)).replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]));}
+function esc(s){return (s==null?"":String(s)).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
 // minimal inline markdown: escape, then `code`, **bold**, *italic*, newlines
 function md(s){
   if(s==null) return "";
@@ -315,16 +315,15 @@ function parseDiff(text){
   lines.forEach(raw=>{
     if(raw.startsWith("diff ")){ file={name:null,hunks:[]}; files.push(file); hunk=null; return; }
     let m;
-    if((m=raw.match(/^\+\+\+ (?:b\/)?(.*)$/))){ if(file) file.name=m[1]==="/dev/null"?(file.name):m[1]; return; }
-    if((m=raw.match(/^--- (?:a\/)?(.*)$/))){ if(file&&!file.name&&m[1]!=="/dev/null") file.name=m[1]; return; }
-    if(raw.startsWith("index ")||raw.startsWith("new file")||raw.startsWith("deleted file")
-       ||raw.startsWith("old mode")||raw.startsWith("new mode")||raw.startsWith("similarity")
-       ||raw.startsWith("rename ")||raw.startsWith("copy ")) return;
     if((m=raw.match(/^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@/))){
       if(!file){ file={name:null,hunks:[]}; files.push(file); }
       oldLn=+m[1]; newLn=+m[2]; hunk={header:raw,lines:[]}; file.hunks.push(hunk); return;
     }
-    if(!hunk){ return; }  // preamble outside a hunk
+    if(!hunk){  // file headers; inside a hunk, "--- x" is a deleted line "-- x"
+      if((m=raw.match(/^\+\+\+ (?:b\/)?(.*)$/))){ if(file) file.name=m[1]==="/dev/null"?(file.name):m[1]; }
+      else if((m=raw.match(/^--- (?:a\/)?(.*)$/))){ if(file&&!file.name&&m[1]!=="/dev/null") file.name=m[1]; }
+      return;
+    }
     if(raw.startsWith("\\ ")) return;  // "\ No newline at end of file" — not a content line
     if(raw.startsWith("+")){ hunk.lines.push({type:"add",old:null,new:newLn++,text:raw.slice(1)}); }
     else if(raw.startsWith("-")){ hunk.lines.push({type:"del",old:oldLn++,new:null,text:raw.slice(1)}); }
@@ -716,10 +715,11 @@ function renderNotes(){
 }
 
 /* Reach a new-file line wherever it lives: the old-file view has no new-file
-   lines, and a line outside this change's own hunks only appears with the whole
+   lines, the Old side does not draw added lines, and a line outside this change's own hunks only appears with the whole
    file shown. Widen the view until the anchor exists, then flash it. */
 function jumpToLine(ch, id){
   if(view.mode==="oldfile"){ view.mode="diff"; renderCenter(); }
+  if(!document.getElementById(id) && view.side==="old"){ view.side="both"; renderCenter(); }
   if(!document.getElementById(id) && hasWhole(ch) && !view.whole){
     view.whole=true; renderCenter();
   }

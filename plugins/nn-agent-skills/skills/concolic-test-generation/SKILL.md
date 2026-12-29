@@ -85,7 +85,10 @@ node scripts/concolic.mjs frontier --source src/target.ts \
 For each known path `T` and each index `k`, the target prefix is
 `T[0..k-1] ++ flip(T[k])`: a path that shares a feasible prefix with `T` and
 then goes where no test has gone. For a branch with more than two arms, each
-other arm is a separate flip. The script drops prefixes that a known path
+other arm is a separate flip. For a short-circuit expression (`&&`, `||`, `??`;
+type `binary-expr`), each arm is an operand and the flip is whether the next
+operand is evaluated. A last entry `[branchId, arm, false]` means the path must
+not evaluate operand `arm` at that point; its key is `branchId:!arm`. The script drops prefixes that a known path
 already realizes, and prefixes the ledger retired for the current source hash.
 It orders the rest shortest first, and names a seed for each: the known test
 whose path shares the longest prefix with the target, ties going to the shorter

@@ -290,12 +290,25 @@ const LANGUAGE_OF = new Map(
 const EXTRA_SOURCE_EXTENSIONS = `scala cs swift rb php lua ex exs erl hs ml dart zig`.split(/\s+/);
 
 const COMMENT_PATTERNS = {
-  slash: /^\s*(\/\/|\/\*|\*)/,
+  slash: /^\s*(\/\/|\/\*)/,
   hash: /^\s*(#|"""|''')/,
-  other: /^\s*(\/\/|\/\*|\*|#|--|;|%)/,
+  other: /^\s*(\/\/|\/\*|#|--|;|%)/,
 };
-const isCommentLine = (line, language) =>
-  COMMENT_PATTERNS[language?.comment ?? "other"].test(line);
+
+/**
+ * Whether each line is a comment. A leading `*` counts only inside an open
+ * block comment, because `*out = f(x);` is code.
+ */
+function commentLines(lines, language) {
+  const pattern = COMMENT_PATTERNS[language?.comment ?? "other"];
+  let open = false;
+  return lines.map((line) => {
+    const comment = pattern.test(line) || (open && /^\s*\*/.test(line));
+    const start = open ? 0 : /^\s*\/\*/.exec(line)?.[0].length;
+    open = start !== undefined && !line.includes("*/", start);
+    return comment;
+  });
+}
 
 function isTestFile(file) {
   const name = file.split("/").pop();
@@ -368,11 +381,13 @@ function repoRoot() {
 
 function makeSource(file, lines) {
   const language = LANGUAGE_OF.get(extOf(file)) ?? null;
+  const comments = commentLines(lines, language);
   return {
     lines,
     language,
+    comments,
     test: isTestFile(file),
-    code: lines.map((line) => (isCommentLine(line, language) ? "" : line)),
+    code: lines.map((line, i) => (comments[i] ? "" : line)),
   };
 }
 
@@ -606,10 +621,9 @@ function bodyStatements(lines, index, { end, open }, language) {
   } else {
     inner = lines.slice(index + 1, end + 1).join("\n");
   }
-  return inner
-    .split("\n")
-    .map((line) => line.trim())
-    .filter((line) => line !== "" && !isCommentLine(line, language) && !/^[)\]}]+;?,?$|^end$/.test(line));
+  const body = inner.split("\n").map((line) => line.trim());
+  const comments = commentLines(body, language);
+  return body.filter((line, i) => line !== "" && !comments[i] && !/^[)\]}]+;?,?$|^end$/.test(line));
 }
 
 function forwardsTo(statements, name) {
@@ -1175,17 +1189,17 @@ function inert(args) {
   const phrases = options.phrase.length > 0 ? options.phrase : INERT_PHRASES;
   const pattern = new RegExp(phrases.map(escapeRegExp).join("|"), "i");
   const found = [];
-  for (const [file, { lines, language, test }] of tree.sources) {
+  for (const [file, { lines, comments, test }] of tree.sources) {
     if (test || !inScopeAndDiff(file)) {
       continue;
     }
     lines.forEach((line, index) => {
-      const match = isCommentLine(line, language) && pattern.exec(line);
+      const match = comments[index] && pattern.exec(line);
       if (!match) {
         return;
       }
       let next = index + 1;
-      while (next < lines.length && (isCommentLine(lines[next], language) || lines[next].trim() === "")) {
+      while (next < lines.length && (comments[next] || lines[next].trim() === "")) {
         next += 1;
       }
       found.push({

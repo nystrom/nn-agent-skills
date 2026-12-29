@@ -51,7 +51,7 @@ for i in range(5):
 [f() for f in funcs]  # [0, 1, 2, 3, 4]
 ```
 
-The same applies to `def` inside loops, comprehensions with inner functions, and `functools.partial`.
+The same applies to `def` inside loops and comprehensions with inner functions. `functools.partial(f, i)` evaluates `i` immediately, so it is another fix.
 
 ---
 
@@ -228,9 +228,9 @@ def process(items=None):
 
 ## String Formatting Pitfalls
 
-**`%` formatting:** silently ignores extra arguments; raises `TypeError` for too few.
+**`%` formatting:** raises `TypeError` for too few or too many positional arguments. With a mapping (`"%(a)s" % d`), extra keys are ignored.
 
-**`.format()` and f-strings:** raise `IndexError`/`KeyError` for missing positional/keyword arguments.
+**`.format()` and f-strings:** raise `IndexError`/`KeyError` for missing positional/keyword arguments. `.format()` ignores extra arguments.
 
 **f-strings evaluate at definition time:**
 

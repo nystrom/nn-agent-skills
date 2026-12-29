@@ -185,12 +185,12 @@ cases:
       - "15"
       - "0"
       - "ERROR: UndefVarError: s not defined"
-    expected_output: "0"
+    expected_output: "UndefVarError"
     wrong_output_reason: >
       "15" — assumes the for-loop body can write to the outer s as in the REPL.
-      In a script, a for-loop creates soft scope. Assignment to s inside the loop
-      creates a new local s rather than updating the outer one, which is not modified.
-      The outer s remains 0. (Julia 1.6+ emits a warning about this.)
+      In a script, assignment to s inside the loop makes s a new local. s += i reads
+      that local before it is assigned, so Julia warns and throws UndefVarError.
+      println is never reached.
 
   - id: jl.output.missing_propagates
     skill: julia/semantics
@@ -248,11 +248,11 @@ cases:
       - "1\n2"
       - "3\n3"
       - "BoundsError"
-    expected_output: "3\n3"
+    expected_output: "1\n2"
     wrong_output_reason: >
-      "1\n2" — assumes closures capture the value of i at the time the lambda is created.
-      Julia closures capture variables by reference. All three closures share the same i,
-      whose value is 3 after the loop ends.
+      "3\n3" — assumes the closures share one loop variable, as in Python.
+      A Julia for loop makes a new binding of i for each iteration, so each closure
+      captures its own i.
 
   - id: jl.output.column_major_iteration
     skill: julia/sharp-edges

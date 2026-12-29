@@ -782,3 +782,29 @@ test("wire keeps a finding's own title", () => {
   assert.equal(result.document[0].title, "Verify external callers before removing api");
   assert.match(result.stderr, /headline: approve/);
 });
+
+test("$name interpolation is a use, except where $ is part of a name", () => {
+  const document = run(
+    repo({
+      "package.json": { name: "x", private: true },
+      "src/A.kt": 'public val greeting = "a"\npublic val second = "b"\npublic val unusedKt = "c"\n',
+      "src/B.kt": 'fun main() { println("hi $greeting$second") }\n',
+      "src/a.ts": "export const store = 1;\nexport const $store = 2;\nuse($store);\n",
+    }),
+    local
+  ).document;
+  const found = bySymbol(document);
+  assert.equal(found.has("greeting"), false);
+  assert.equal(found.has("second"), false);
+  assert.ok(found.has("unusedKt"));
+  assert.ok(found.has("store"));
+});
+
+test("--working-tree lists an untracked file with a non-ASCII name", () => {
+  const root = changed();
+  writeFileSync(join(root, "src/h\u00e9llo.ts"), "export function accentDead() {}\n");
+  const scope = run(root, ["diff-scope", "--base", "base", "--working-tree"]).document;
+  assert.ok(scope.files.includes("src/h\u00e9llo.ts"));
+  const document = run(root, [...ext, "--not-public", ".", "--base", "base", "--working-tree"]).document;
+  assert.ok(bySymbol(document).has("accentDead"));
+});

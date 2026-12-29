@@ -24,6 +24,12 @@ uv run --with anthropic --with pyyaml python run.py --compare --model claude-son
 The runner injects every `*-grounding` skill's `SKILL.md` and `references/*.md`
 as the system prompt. Results are written as JSON to `results/` (gitignored).
 
+After a change to the grader or to a case, run the offline checks:
+
+```bash
+uv run --with pyyaml python test_run.py
+```
+
 ## Cases
 
 | Directory | Coverage |

@@ -549,3 +549,85 @@ test("--list-languages reports which rows a fixture covers", () => {
 test("an unknown argument exits 2", () => {
   assert.equal(run(tempDir(), ["--nope"]).status, 2);
 });
+
+/** Titles of the reported findings for one test file. */
+function reported(file, text) {
+  const dir = tempDir();
+  write(dir, { [file]: text });
+  const r = run(dir);
+  assert.notEqual(r.status, 2, r.stderr);
+  return JSON.parse(r.stdout).findings.filter((f) => !f.refused).map((f) => f.case);
+}
+
+test("Python: a column-0 line inside a string or bracket does not end the case", () => {
+  assert.deepEqual(
+    reported(
+      "tests/test_s.py",
+      `
+def test_string():
+    src = """
+a: 1
+"""
+    assert parse(src) == 1
+
+def test_call():
+    src = dedent("""
+a: 1
+""")
+    assert parse(src) == 1
+
+def test_bracket():
+    x = f(
+1
+)
+    assert x == 1
+
+def test_none():
+    s = """
+assert x
+"""
+`,
+    ),
+    ["test_none"],
+  );
+});
+
+test("a multi-line annotation marks a test; a body above does not", () => {
+  assert.deepEqual(
+    reported(
+      "src/test/java/BTest.java",
+      `
+class BTest {
+  @Test void ok() { assertEquals(2, f()); }
+  @ParameterizedTest
+  @CsvSource({
+    "1, 2",
+    "3, 4"
+  })
+  void multi(int a, int b) { int x = a; }
+  @Test void body() {
+    assertEquals(2, f());
+  }
+  void helper() { int y = 1; }
+}
+`,
+    ),
+    ["multi"],
+  );
+});
+
+test("diff scope: --root below the git top level, and non-ASCII paths", () => {
+  const dir = tempDir();
+  const lead = "def test_a():\n    x = 1\n";
+  write(dir, { "pkg/tests/test_a.py": "def test_a():\n    assert f()\n", "pkg/other/test_b.py": lead });
+  git(dir, "init", "-q", "-b", "main");
+  git(dir, "add", "-A");
+  git(dir, "commit", "-q", "-m", "base");
+  write(dir, { "pkg/tests/test_a.py": lead, "pkg/n/test_h\u00e9.py": lead });
+  const files = (...args) =>
+    JSON.parse(run(join(dir, "pkg"), args).stdout).findings.filter((f) => !f.refused).map((f) => f.file).sort();
+  assert.deepEqual(files("--diff", "HEAD", "--working-tree"), ["n/test_h\u00e9.py", "tests/test_a.py"]);
+  git(dir, "add", "-A");
+  git(dir, "commit", "-q", "-m", "change");
+  assert.deepEqual(files("--diff", "HEAD~1"), ["n/test_h\u00e9.py", "tests/test_a.py"]);
+});

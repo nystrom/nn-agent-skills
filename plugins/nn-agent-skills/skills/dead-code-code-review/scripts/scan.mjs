@@ -134,6 +134,18 @@ const DECLARATION = new RegExp(
 const REEXPORT =
   /^\s*(export\s*(\*|\{|type\s*\{)|pub\s+use\b|from\s+\S+\s+import\b|__all__|module\.exports)/;
 const IDENTIFIER = /[\p{L}_$][\p{L}\p{N}_$]*/gu;
+const DOLLAR_IN_NAMES = new Set(["typescript", "javascript", "java", "php"]);
+
+/**
+ * Every name in `text`. Where `$` is not a name character it interpolates, so
+ * `"$a$b"` also uses `a` and `b`.
+ */
+function namesIn(text, file) {
+  const names = Array.from(text.matchAll(IDENTIFIER), (match) => match[0]);
+  return DOLLAR_IN_NAMES.has(LANGUAGES[extOf(file)])
+    ? names
+    : names.flatMap((name) => (name.includes("$") ? [name, ...name.split("$").filter(Boolean)] : [name]));
+}
 
 const MAIN_ENTRY = [
   /^\s*(?:public\s+)?static\s+void\s+main\s*\(/,
@@ -391,8 +403,7 @@ function readRepository(root, files, options) {
     }
     const text = buffer.toString("utf8");
     texts.set(file, text);
-    for (const match of text.matchAll(IDENTIFIER)) {
-      const name = match[0];
+    for (const name of namesIn(text, file)) {
       occurrences.set(name, (occurrences.get(name) ?? 0) + 1);
       let where = sites.get(name);
       if (where === undefined) {
@@ -518,16 +529,19 @@ function diffInfo(root, options, index) {
   const added = new Map();
   const removed = new Map();
   const count = (map, text) => {
-    for (const match of text.matchAll(IDENTIFIER)) {
-      map.set(match[0], (map.get(match[0]) ?? 0) + 1);
+    for (const name of namesIn(text, patchFile)) {
+      map.set(name, (map.get(name) ?? 0) + 1);
     }
   };
   // Count only lines inside hunks, so a content line that starts with "+++ "
   // or "--- " is not taken for a file header.
   let inHunk = false;
+  let patchFile = "";
   for (const line of patch.stdout.split("\n")) {
     if (line.startsWith("diff --git ")) {
       inHunk = false;
+      // Only the extension is used; git quotes a non-ASCII path.
+      patchFile = line.replace(/"$/, "");
     } else if (line.startsWith("@@")) {
       inHunk = true;
     } else if (inHunk && line.startsWith("+")) {
@@ -537,8 +551,8 @@ function diffInfo(root, options, index) {
     }
   }
   if (options.workingTree) {
-    const untracked = run("git", ["ls-files", "--others", "--exclude-standard"], root);
-    untracked.stdout.split("\n").filter((f) => f !== "").forEach((f) => files.add(f));
+    const untracked = run("git", ["ls-files", "-z", "--others", "--exclude-standard"], root);
+    untracked.stdout.split("\0").filter((f) => f !== "").forEach((f) => files.add(f));
   }
   const orphans = new Set();
   const removedOnly = new Set();

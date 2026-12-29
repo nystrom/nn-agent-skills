@@ -30,8 +30,6 @@ result = fetch(t)
 
 **String interpolation in regex:** `Regex("prefix_$(name)_suffix")` works correctly.
 
-**`isless` for `nothing`:** `nothing` is now `isless` than any non-`nothing` value, enabling `sort` on `Union{T, Nothing}` arrays.
-
 ### What 1.6 Lacks
 
 - Package extensions (added in 1.9)
@@ -56,25 +54,7 @@ end
 # equivalent to: lock(lk); try ... finally unlock(lk) end
 ```
 
-**`Base.@kwdef` (stabilized):** generates a keyword-argument constructor for structs:
-```julia
-Base.@kwdef struct Options
-    verbose::Bool = false
-    timeout::Int = 30
-    name::String = "default"
-end
-
-Options()                          # all defaults
-Options(verbose=true, timeout=60)  # keyword args
-```
-
 **Threaded garbage collection improvements:** reduced GC pause times in multi-threaded programs.
-
-**`Iterators.flatmap`:**
-```julia
-Iterators.flatmap(x -> [x, x^2], [1, 2, 3])
-# [1, 1, 2, 4, 3, 9]
-```
 
 **New random number generators:** `Xoshiro` replaces `MersenneTwister` as the default. Xoshiro is faster and has better statistical properties.
 
@@ -101,7 +81,30 @@ result = @inline f(x)    # hint to inline this specific call
 
 **`ScopedValues` precursor:** groundwork for dynamic scoping features that arrived in 1.11.
 
-**`StyledStrings` (experimental):** annotated strings with styling metadata.
+**`Base.Threads.@threads :dynamic`:** added, and made the default schedule. `:static` dates from 1.5.
+```julia
+@threads for i in 1:n           # :dynamic: iterations can run on any available thread
+    ...
+end
+
+@threads :static for i in 1:n   # fixed assignment of iterations to threads
+    ...
+end
+```
+
+**`LazyString`:** the string is built only if it is shown, which keeps error paths cheap:
+```julia
+x < 0 && throw(ArgumentError(lazy"negative value $x"))
+```
+
+**`@assume_effects`:** annotates a method definition with semantic assumptions for compiler optimization:
+```julia
+Base.@assume_effects :foldable function f(x::Int)
+    x * 2   # compiler can constant-fold calls with literal arguments
+end
+```
+
+Effects include `:consistent`, `:effect_free`, `:nothrow`, `:terminates_globally`, `:notaskstate`, `:foldable`, `:total`. Use within a function body requires 1.10; annotation of a code block requires 1.11.
 
 **Better error messages:** more context for `MethodError`, improved display of type signatures.
 
@@ -128,20 +131,27 @@ MyPkgDataFramesExt = "DataFrames"
 ```
 Replaces `Requires.jl`. Extension modules live in `ext/`.
 
-**`Codeunits` access:** `codeunits(s)` returns a vector-like view of string bytes without copying.
-
-**`@assume_effects`:** allows annotating functions with semantic assumptions for compiler optimization:
+**`@kwdef` exported:** generates a keyword-argument constructor for structs. Before 1.9, write `Base.@kwdef`:
 ```julia
-Base.@assume_effects :pure function f(x::Int)
-    x * 2   # compiler can constant-fold calls with literal arguments
+@kwdef struct Options
+    verbose::Bool = false
+    timeout::Int = 30
+    name::String = "default"
 end
+
+Options()                          # all defaults
+Options(verbose=true, timeout=60)  # keyword args
 ```
 
-Effects: `:pure`, `:foldable`, `:nothrow`, `:terminates_globally`, `:notaskstate`, `:inaccessiblememonly`, `:consistent`, `:effect_free`.
-
-**`Iterators.cycle` with a count:**
+**`Iterators.flatmap`:**
 ```julia
-Iterators.cycle([1, 2, 3], 2)   # [1, 2, 3, 1, 2, 3]
+Iterators.flatmap(x -> [x, x^2], [1, 2, 3])
+# [1, 1, 2, 4, 3, 9]
+```
+
+**`pkgversion(M)`:** returns the version of a module's package:
+```julia
+pkgversion(MyPackage)   # returns VersionNumber
 ```
 
 ---
@@ -156,36 +166,9 @@ Released December 2023. Current long-term support release.
 
 **`--project=@.` default behavior stabilized:** running `julia --project=@.` uses the closest `Project.toml` found in the current directory or any parent.
 
-**`Base.Threads.@threads :static` and `:dynamic`:**
-```julia
-@threads :static for i in 1:n   # static: fixed assignment of iterations to threads
-    ...
-end
-
-@threads :dynamic for i in 1:n  # dynamic: work-stealing scheduler
-    ...
-end
-```
-`:dynamic` is generally better for uneven workloads.
-
-**`LazyString`:**
-```julia
-@warn lazy"Value is $x"   # string is only constructed if the warning is shown
-```
-Avoids allocating log message strings when the log level is suppressed.
-
-**`pkgversion(M)`:** returns the version of a module's package:
-```julia
-pkgversion(MyPackage)   # returns VersionNumber
-```
-
-**`eachrsplit`:**
-```julia
-eachrsplit("a.b.c", "."; limit=2)   # ["a.b", "c"] — split from the right
-```
-
 ### What 1.10 Lacks
 
+- `eachrsplit` and `Iterators.cycle(iter, n)` (added in 1.11)
 - `ScopedValues` (added in 1.11)
 - Memory layout improvements for arrays (added in 1.11)
 
@@ -226,6 +209,18 @@ function _internal() ... end
 
 end
 ```
+
+**`eachrsplit`:** splits from the right and yields the rightmost piece first:
+```julia
+collect(eachrsplit("a.b.c", "."; limit=2))   # ["c", "a.b"]
+```
+
+**`Iterators.cycle` with a count:**
+```julia
+Iterators.cycle([1, 2, 3], 2)   # 1, 2, 3, 1, 2, 3
+```
+
+**`StyledStrings` (stdlib):** annotated strings with styling metadata.
 
 **`Base.Cartesian.@nif`** and related macro improvements for generated code.
 
@@ -333,12 +328,12 @@ now counts all cores, which changes the `--threads=auto` default.
 |---------|-----|-----|-----|-----|------|------|------|------|
 | `@spawn` (stable) | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | `@lock` | — | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| `@kwdef` (stable) | — | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| `@kwdef` (exported) | — | — | — | ✓ | ✓ | ✓ | ✓ | ✓ |
 | `const` struct fields | — | — | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | Package extensions | — | — | — | ✓ | ✓ | ✓ | ✓ | ✓ |
 | Native code caching | — | — | — | ✓ | ✓ | ✓ | ✓ | ✓ |
 | Parallel precompilation | — | — | — | — | ✓ | ✓ | ✓ | ✓ |
-| `@threads :dynamic` | — | — | — | — | ✓ | ✓ | ✓ | ✓ |
+| `@threads :dynamic` | — | — | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | `ScopedValues` | — | — | — | — | — | ✓ | ✓ | ✓ |
 | `public` keyword | — | — | — | — | — | ✓ | ✓ | ✓ |
 | Redefinable types | — | — | — | — | — | — | ✓ | ✓ |
@@ -352,14 +347,14 @@ now counts all cores, which changes the `--threads=auto` default.
 
 ## `[compat]` Bounds Guide
 
-The `[compat]` entry in `Project.toml` uses Julia's semver-like bounds. A single version number means "compatible with this minor series":
+The `[compat]` entry in `Project.toml` uses Julia's semver-like bounds. A plain version number is a caret range: that version or later, up to the next breaking release:
 
 | Entry | Meaning |
 |-------|---------|
 | `julia = "1.6"` | `>= 1.6, < 2` |
 | `julia = "1.9"` | `>= 1.9, < 2` (enables package extensions) |
 | `julia = "1.10"` | `>= 1.10, < 2` (current LTS) |
-| `julia = "1.6, 1.7"` | `>= 1.6, < 1.7` OR `>= 1.7, < 2` (unusual) |
+| `julia = "1.6, 1.7"` | `>= 1.6, < 2` (the second entry adds nothing) |
 
 For packages:
 | Entry | Meaning |
@@ -381,7 +376,6 @@ For packages:
 
 ### 1.9 → 1.10
 
-- Replace bare `@threads for` with `@threads :dynamic for` for uneven workloads.
 - Bump `[compat]` to `"1.10"` to use parallel precompilation.
 
 ### 1.10 → 1.11
@@ -410,7 +404,7 @@ For packages:
 - Package extensions require Julia 1.9+; code using `weakdeps` will not load on 1.8 or earlier.
 - `const` fields in `mutable struct` require Julia 1.8+.
 - Native code caching (fast second load) is a 1.9+ feature.
-- `@kwdef` is public API from Julia 1.7+.
+- `@kwdef` is exported from Julia 1.9+; earlier versions need `Base.@kwdef`.
 - Missing-field access raises `FieldError` (not `ErrorException`) from 1.12+; redefinable types and `Base.Fix` are also 1.12+.
 - `@__FUNCTION__`, `nth`, `ispositive`/`isnegative`, `Iterators.findeach`, and `LazyScopedValue` are 1.13+.
 - The current stable release is 1.13.4 (2026-11-13); the LTS is 1.10.

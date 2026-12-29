@@ -3,6 +3,7 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, lstatSync, readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { basename, dirname, join, resolve, sep } from "node:path";
+import { fileURLToPath } from "node:url";
 
 export const IGNORED_DIRS = new Set([
   ".git",
@@ -24,6 +25,15 @@ export const MAX_FILE_BYTES = 2 * 1024 * 1024;
 export function die(message) {
   process.stderr.write(`${message}\n`);
   process.exit(2);
+}
+
+/**
+ * Whether node was started on this module. `process.argv[1]` keeps symlinks and
+ * `import.meta.url` does not, so the comparison is between real paths.
+ */
+export function isMain(moduleUrl) {
+  const entry = process.argv[1];
+  return entry !== undefined && existsSync(entry) && realpathSync(entry) === realpathSync(fileURLToPath(moduleUrl));
 }
 
 export function toPosix(path) {

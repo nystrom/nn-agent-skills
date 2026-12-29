@@ -269,7 +269,7 @@ class Point:
 ### Removed / Changed
 
 - `distutils` removed (use `setuptools`)
-- `asynchat`, `asyncore`, `imghdr`, `mailcap`, `ossaudiodev`, `sndhdr`, `sunau` modules removed
+- `asynchat`, `asyncore`, `imp`, `smtpd` modules removed
 
 ---
 
